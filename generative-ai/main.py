@@ -1,5 +1,5 @@
-
 import os
+import time 
 from dotenv import load_dotenv
 from google import genai
 
@@ -12,15 +12,26 @@ client = genai.Client(api_key=api_key)
 
 print("Menghubungkan ke Gemini...")
 
-try:
-    response = client.models.generate_content(
-    model="gemini-3.1-flash-lite",
-    contents="Apa itu Generative AI? Jelaskan dengan bahasa sederhana."
-)
+MAKS_COBA = 4  
 
-    print("\nJawaban Gemini:")
-    print(response.text)
+for percobaan in range(1, MAKS_COBA + 1):  
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.8-flash",
+            contents="Apa itu Generative AI? Jelaskan dengan bahasa sederhana."
+        )
 
-except Exception as e:
-    print("\nTerjadi kesalahan:")
-    print(e)
+        print("\nJawaban Gemini:")
+        print(response.text)
+        break 
+
+    except Exception as e:
+        print("\nTerjadi kesalahan:")
+        print(e)
+
+        if percobaan < MAKS_COBA:
+            tunggu = 5 * percobaan
+            print(f"\nMencoba lagi dalam {tunggu} detik... (percobaan {percobaan}/{MAKS_COBA})")
+            time.sleep(tunggu)
+        else:
+            print("\nLayanan AI sedang sibuk. Silakan coba lagi nanti.")
