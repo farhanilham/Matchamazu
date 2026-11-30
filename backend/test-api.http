@@ -1,0 +1,50 @@
+
+### TEST 1 - Membuat pesanan baru
+POST http://localhost:3000/api/orders
+Content-Type: application/json
+
+{
+  "user_id": 1,
+  "items": [
+    {
+      "product_id": 1,
+      "quantity": 2
+    },
+    {
+      "product_id": 2,
+      "quantity": 1
+    }
+  ]
+}
+
+### TEST - Melihat detail pesanan
+GET http://localhost:3000/api/orders/1
+
+
+### TEST - Mengedit pesanan
+PUT http://localhost:3000/api/orders/1
+Content-Type: application/json
+
+{
+  "items": [
+    {
+      "product_id": 1,
+      "quantity": 1
+    },
+    {
+      "product_id": 3,
+      "quantity": 2
+    }
+  ]
+}
+
+### TEST - Mengubah status pesanan
+PATCH http://localhost:3000/api/orders/1/status
+Content-Type: application/json
+
+{
+  "status": "processing"
+}
+
+### TEST - Menghapus pesanan
+DELETE http://localhost:3000/api/orders/1
