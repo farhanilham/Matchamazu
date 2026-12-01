@@ -1,176 +1,580 @@
 
-import { useState } from 'react'
-import './App.css'
-
-const initialMenus = [
-  { id: 1, name: 'Matcha Latte', price: 28000, color: '#8fae4a', desc: 'Matcha dan susu segar, seimbang dan lembut.', image: '', active: true },
-  { id: 2, name: 'Brown Sugar Matcha Latte', price: 32000, color: '#a3865a', desc: 'Matcha dengan sirup gula aren yang pekat.', image: '', active: true },
-  { id: 3, name: 'Strawberry Milk Matcha Latte', price: 34000, color: '#e49aa8', desc: 'Susu stroberi dengan lapisan matcha.', image: '', active: true },
-  { id: 4, name: 'Blueberry Matcha', price: 34000, color: '#8c8fc9', desc: 'Matcha dengan blueberry yang segar.', image: '', active: true },
-  { id: 5, name: 'Matcha Cloud Crumble', price: 36000, color: '#b9cf86', desc: 'Matcha dengan cloud foam dan crumble.', image: '', active: true },
-  { id: 6, name: 'Strawberry Matcha Latte', price: 33000, color: '#e8a0a0', desc: 'Perpaduan stroberi dan matcha.', image: '', active: true },
-  { id: 7, name: 'Usucha', price: 25000, color: '#6B8E23', desc: 'Matcha murni ala Jepang, tanpa susu.', image: '', active: true },
-]
+import { useEffect, useState } from 'react';
+import './App.css';
+import api from './services/api';
 
 function formatRupiah(number) {
-  return 'Rp' + Number(number).toLocaleString('id-ID')
+  return 'Rp' + Number(number || 0).toLocaleString('id-ID');
 }
 
 function App() {
-  const [menus, setMenus] = useState(initialMenus)
-  const [cart, setCart] = useState([])
-  const [search, setSearch] = useState('')
-  const [view, setView] = useState('kasir')
-  const [adminTab, setAdminTab] = useState('dashboard')
-  const [showForm, setShowForm] = useState(false)
-  const [editingMenu, setEditingMenu] = useState(null)
-  const [form, setForm] = useState({
-    name: '',
-    price: '',
-    desc: '',
-    image: '',
-  })
+  const [user, setUser] = useState(() => {
+    const savedUser = localStorage.getItem('user');
+    return savedUser ? JSON.parse(savedUser) : null;
+  });
 
-  function addToCart(menu) {
-    const existing = cart.find(item => item.id === menu.id)
+  const [menus, setMenus] = useState([]);
+  const [cart, setCart] = useState([]);
+  const [search, setSearch] = useState('');
+  const [activeTab, setActiveTab] = useState('dashboard');
 
-    if (existing) {
-      setCart(cart.map(item =>
-        item.id === menu.id
-          ? { ...item, qty: item.qty + 1 }
-          : item
-      ))
-    } else {
-      setCart([...cart, { ...menu, qty: 1 }])
-    }
-  }
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
 
-  function changeQty(id, amount) {
-    setCart(cart
-      .map(item =>
-        item.id === id
-          ? { ...item, qty: item.qty + amount }
-          : item
-      )
-      .filter(item => item.qty > 0)
-    )
-  }
+  const [cashierName, setCashierName] = useState('');
+  const [cashierEmail, setCashierEmail] = useState('');
+  const [cashierPassword, setCashierPassword] = useState('');
 
-  function openAddForm() {
-    setEditingMenu(null)
-    setForm({ name: '', price: '', desc: '', image: '' })
-    setShowForm(true)
-  }
+  // State Kelola Katalog
+const [productName, setProductName] = useState('');
+const [productDescription, setProductDescription] = useState('');
+const [productPrice, setProductPrice] = useState('');
+const [productStock, setProductStock] = useState('');
+const [productImage, setProductImage] = useState(null);
+const [editingProduct, setEditingProduct] = useState(null);
 
-  function openEditForm(menu) {
-    setEditingMenu(menu.id)
-    setForm({
-      name: menu.name,
-      price: String(menu.price),
-      desc: menu.desc,
-      image: menu.image || '',
-    })
-    setShowForm(true)
-  }
+  const [orders, setOrders] = useState([]);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState('');
 
-  function handleImageChange(event) {
-    const file = event.target.files[0]
-    if (!file) return
+  // Memeriksa sesi login ketika aplikasi dibuka
+  useEffect(() => {
+    const token = localStorage.getItem('token');
 
-    if (!file.type.startsWith('image/')) {
-      alert('Silakan pilih file gambar.')
-      return
+    if (!token) {
+      setUser(null);
+      return;
     }
 
-    const reader = new FileReader()
-    reader.onload = () => {
-      setForm(current => ({ ...current, image: reader.result }))
-    }
-    reader.readAsDataURL(file)
-  }
+    api.get('/auth/me')
+      .then(response => {
+        const currentUser = response.data.data;
+        setUser(currentUser);
+        localStorage.setItem('user', JSON.stringify(currentUser));
+      })
+      .catch(() => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        setUser(null);
+      });
+  }, []);
 
-  function saveMenu(event) {
-    event.preventDefault()
+  // Mengambil produk dari database
+  useEffect(() => {
+    if (!user) return;
 
-    if (!form.name.trim() || !form.price || Number(form.price) < 0) {
-      alert('Nama dan harga menu harus diisi dengan benar.')
-      return
-    }
+    fetchProducts();
+  }, [user]);
 
-    if (editingMenu !== null) {
-      setMenus(menus.map(menu =>
-        menu.id === editingMenu
-          ? {
-              ...menu,
-              name: form.name.trim(),
-              price: Number(form.price),
-              desc: form.desc.trim(),
-              image: form.image,
-            }
-          : menu
-      ))
+  async function fetchProducts() {
+    try {
+      setLoading(true);
 
-      setCart(cart.map(item =>
-        item.id === editingMenu
-          ? {
-              ...item,
-              name: form.name.trim(),
-              price: Number(form.price),
-              desc: form.desc.trim(),
-              image: form.image,
-            }
-          : item
-      ))
-    } else {
-      const newMenu = {
-        id: Date.now(),
-        name: form.name.trim(),
-        price: Number(form.price),
-        desc: form.desc.trim(),
-        image: form.image,
+      const response = await api.get('/products');
+      const products = response.data.data || [];
+
+      const formattedProducts = products.map(product => ({
+        id: product.id,
+        name: product.name,
+        price: Number(product.price),
+        desc: product.description || '',
+        image: product.image
+  ? `http://localhost:3000${product.image}`
+  : '',
+        stock: Number(product.stock || 0),
         color: '#8fae4a',
         active: true,
-      }
+      }));
 
-      setMenus([...menus, newMenu])
+      setMenus(formattedProducts);
+    } catch (error) {
+      console.error('Gagal mengambil produk:', error);
+      setMessage(
+        error.response?.data?.message ||
+        'Gagal mengambil produk dari server.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Login Admin dan Kasir
+  async function handleLogin(event) {
+    event.preventDefault();
+
+    try {
+      setLoginLoading(true);
+      setMessage('');
+
+      const response = await api.post('/auth/login', {
+        email,
+        password,
+      });
+
+      const { token, user: loggedInUser } = response.data.data;
+
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(loggedInUser));
+
+      setUser(loggedInUser);
+      setPassword('');
+      setEmail('');
+      setActiveTab('dashboard');
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+        'Login gagal. Periksa koneksi server.'
+      );
+    } finally {
+      setLoginLoading(false);
+    }
+  }
+
+  
+ // Logout
+function handleLogout() {
+  const confirmed = window.confirm(
+    'Apakah kamu yakin ingin logout dari Matchamazu?'
+  );
+
+  if (!confirmed) return;
+
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+
+  setUser(null);
+  setCart([]);
+  setOrders([]);
+  setMenus([]);
+  setSelectedOrder(null);
+  setActiveTab('dashboard');
+  setMessage('');
+}
+u
+
+  // Menambahkan produk ke keranjang
+  function addToCart(menu) {
+    if (menu.stock <= 0) {
+      alert('Stok produk habis.');
+      return;
     }
 
-    setShowForm(false)
-    setEditingMenu(null)
+    const existing = cart.find(item => item.id === menu.id);
+    const currentQty = existing ? existing.qty : 0;
+
+    if (currentQty >= menu.stock) {
+      alert('Jumlah pesanan melebihi stok.');
+      return;
+    }
+
+    if (existing) {
+      setCart(current =>
+        current.map(item =>
+          item.id === menu.id
+            ? { ...item, qty: item.qty + 1 }
+            : item
+        )
+      );
+    } else {
+      setCart(current => [
+        ...current,
+        { ...menu, qty: 1 },
+      ]);
+    }
   }
 
-  function deleteMenu(id) {
-    const menu = menus.find(item => item.id === id)
-    if (!menu) return
+  // Mengubah jumlah produk
+  function changeQty(id, amount) {
+    setCart(current =>
+      current
+        .map(item => {
+          if (item.id !== id) return item;
 
-    const confirmed = window.confirm(
-      `Yakin ingin menghapus menu "${menu.name}"?`
-    )
+          const newQty = item.qty + amount;
 
-    if (!confirmed) return
+          if (newQty > item.stock) {
+            alert('Jumlah pesanan melebihi stok.');
+            return item;
+          }
 
-    setMenus(menus.filter(item => item.id !== id))
-    setCart(cart.filter(item => item.id !== id))
-  }
-
-  function toggleMenu(id) {
-    setMenus(menus.map(menu =>
-      menu.id === id
-        ? { ...menu, active: !menu.active }
-        : menu
-    ))
+          return { ...item, qty: newQty };
+        })
+        .filter(item => item.qty > 0)
+    );
   }
 
   const total = cart.reduce(
     (sum, item) => sum + item.price * item.qty,
     0
-  )
+  );
 
   const filteredMenus = menus.filter(menu =>
-    menu.active &&
     menu.name.toLowerCase().includes(search.toLowerCase())
-  )
+  );
 
+  // Checkout transaksi
+  async function handleCheckout() {
+    if (cart.length === 0) {
+      alert('Keranjang masih kosong.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Total pembayaran ${formatRupiah(total)}. Lanjutkan transaksi?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setLoading(true);
+
+      const response = await api.post('/orders', {
+        items: cart.map(item => ({
+          product_id: item.id,
+          quantity: item.qty,
+        })),
+      });
+
+      alert(
+        response.data.message ||
+        'Transaksi berhasil disimpan!'
+      );
+
+      setCart([]);
+      await fetchProducts();
+
+      if (activeTab === 'orders') {
+        await fetchOrders();
+      }
+    } catch (error) {
+      alert(
+        error.response?.data?.message ||
+        'Transaksi gagal. Silakan coba kembali.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Mengambil daftar transaksi
+  async function fetchOrders() {
+    try {
+      setLoading(true);
+
+      const response = await api.get('/orders');
+      setOrders(response.data.data || []);
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+        'Gagal mengambil data transaksi.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+async function fetchOrderDetail(orderId) {
+  try {
+    setLoading(true);
+    setMessage('');
+
+    const response = await api.get(`/orders/${orderId}`);
+
+    setSelectedOrder(response.data.data);
+  } catch (error) {
+    setMessage(
+      error.response?.data?.message ||
+      'Gagal mengambil detail transaksi.'
+    );
+  } finally {
+    setLoading(false);
+  }
+}
+
+  // Membuat akun Kasir oleh Admin
+  async function handleCreateCashier(event) {
+    event.preventDefault();
+
+    try {
+      setLoading(true);
+      setMessage('');
+
+      const response = await api.post('/auth/register', {
+        name: cashierName,
+        email: cashierEmail,
+        password: cashierPassword,
+      });
+
+      setMessage(
+        response.data.message ||
+        'Akun Kasir berhasil dibuat.'
+      );
+
+      setCashierName('');
+      setCashierEmail('');
+      setCashierPassword('');
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+        'Gagal membuat akun Kasir.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  
+// Menambahkan produk
+async function handleCreateProduct(event) {
+  event.preventDefault();
+
+  try {
+    setLoading(true);
+    setMessage('');
+
+    const formData = new FormData();
+
+    formData.append('name', productName);
+    formData.append('description', productDescription);
+    formData.append('price', Number(productPrice));
+    formData.append('stock', Number(productStock));
+
+    if (productImage) {
+      formData.append('image', productImage);
+    }
+
+    await api.post('/products', formData);
+
+    setMessage('Produk berhasil ditambahkan!');
+
+    setProductName('');
+    setProductDescription('');
+    setProductPrice('');
+    setProductStock('');
+    setProductImage(null);
+
+    await fetchProducts();
+  } catch (error) {
+    setMessage(
+      error.response?.data?.message ||
+      'Gagal menambahkan produk.'
+    );
+  } finally {
+    setLoading(false);
+  }
+}
+
+
+function handleEditProduct(menu) {
+  setEditingProduct(menu);
+  setProductName(menu.name);
+  setProductDescription(menu.desc || '');
+  setProductPrice(String(menu.price));
+  setProductStock(String(menu.stock));
+  setProductImage(null);
+
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth',
+  });
+}
+
+async function handleUpdateProduct(event) {
+  event.preventDefault();
+
+  if (!editingProduct) return;
+
+  try {
+    setLoading(true);
+    setMessage('');
+
+    const formData = new FormData();
+
+    formData.append('name', productName);
+    formData.append('description', productDescription);
+    formData.append('price', Number(productPrice));
+    formData.append('stock', Number(productStock));
+
+    if (productImage) {
+      formData.append('image', productImage);
+    }
+
+    await api.put(`/products/${editingProduct.id}`, formData);
+
+    setMessage('Produk berhasil diperbarui!');
+
+    setEditingProduct(null);
+    setProductName('');
+    setProductDescription('');
+    setProductPrice('');
+    setProductStock('');
+    setProductImage(null);
+
+    await fetchProducts();
+  } catch (error) {
+    setMessage(
+      error.response?.data?.message ||
+      'Gagal memperbarui produk.'
+    );
+  } finally {
+    setLoading(false);
+  }
+}
+
+async function handleDeleteProduct(id) {
+  const confirmed = window.confirm(
+    'Apakah kamu yakin ingin menghapus produk ini?'
+  );
+
+  if (!confirmed) return;
+
+  try {
+    setLoading(true);
+    setMessage('');
+
+    await api.delete(`/products/${id}`);
+
+    setMessage('Produk berhasil dihapus!');
+
+    await fetchProducts();
+  } catch (error) {
+    setMessage(
+      error.response?.data?.message ||
+      'Gagal menghapus produk.'
+    );
+  } finally {
+    setLoading(false);
+  }
+}
+
+
+
+
+  // Tampilan Login
+  if (!user) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: '#f4f5ed',
+          padding: '20px',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '420px',
+            background: '#fff',
+            padding: '36px',
+            borderRadius: '20px',
+            boxShadow: '0 8px 35px rgba(0,0,0,0.08)',
+          }}
+        >
+          <div style={{ textAlign: 'center', marginBottom: '28px' }}>
+            <h1 style={{ color: '#526b2d', marginBottom: '6px' }}>
+              Matchamazu
+            </h1>
+            <p style={{ color: '#777' }}>抹茶 Kasir</p>
+            <h2 style={{ marginTop: '28px' }}>Selamat Datang!</h2>
+            <p style={{ color: '#777' }}>
+              Silakan login untuk melanjutkan.
+            </p>
+          </div>
+
+          {message && (
+            <div
+              style={{
+                background: '#fff0f0',
+                color: '#b42318',
+                padding: '12px',
+                borderRadius: '8px',
+                marginBottom: '16px',
+              }}
+            >
+              {message}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin}>
+            <label style={{ display: 'block', marginBottom: '8px' }}>
+              Email
+            </label>
+
+            <input
+              type="email"
+              value={email}
+              onChange={event => setEmail(event.target.value)}
+              placeholder="Masukkan email"
+              required
+              style={{
+                width: '100%',
+                padding: '13px',
+                border: '1px solid #ddd',
+                borderRadius: '9px',
+                marginBottom: '18px',
+                boxSizing: 'border-box',
+              }}
+            />
+
+            <label style={{ display: 'block', marginBottom: '8px' }}>
+              Password
+            </label>
+
+            <input
+              type="password"
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+              placeholder="Masukkan password"
+              required
+              style={{
+                width: '100%',
+                padding: '13px',
+                border: '1px solid #ddd',
+                borderRadius: '9px',
+                marginBottom: '22px',
+                boxSizing: 'border-box',
+              }}
+            />
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              style={{
+                width: '100%',
+                padding: '14px',
+                background: '#718d3e',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '9px',
+                fontWeight: 'bold',
+                cursor: 'pointer',
+              }}
+            >
+              {loginLoading ? 'Memproses...' : 'Login'}
+            </button>
+          </form>
+
+          <p
+            style={{
+              textAlign: 'center',
+              fontSize: '12px',
+              color: '#999',
+              marginTop: '22px',
+            }}
+          >
+            Matchamazu Point of Sale
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Tampilan utama setelah login
   return (
     <div className="app">
       <header className="header">
@@ -179,41 +583,247 @@ function App() {
           <span>抹茶 Kasir</span>
         </div>
 
-        <nav className="tabs">
+        <div className="tabs">
+          {user.role === 'admin' && (
+            <>
+              <button
+                className={activeTab === 'dashboard' ? 'active' : ''}
+                onClick={() => setActiveTab('dashboard')}
+              >
+                Dashboard
+              </button>
+
+              <button
+                className={activeTab === 'cashiers' ? 'active' : ''}
+                onClick={() => setActiveTab('cashiers')}
+              >
+                Kelola Kasir
+              </button>
+
+              <button
+  className={activeTab === 'catalog' ? 'active' : ''}
+  onClick={() => {
+    setActiveTab('catalog');
+    fetchProducts();
+  }}
+>
+  Kelola Katalog
+</button>
+            </>
+          )}
+
           <button
-            className={view === 'kasir' ? 'active' : ''}
-            onClick={() => setView('kasir')}
+            className={activeTab === 'kasir' ? 'active' : ''}
+            onClick={() => setActiveTab('kasir')}
           >
             Kasir
           </button>
 
           <button
-            className={view === 'admin' ? 'active' : ''}
-            onClick={() => setView('admin')}
+            className={activeTab === 'orders' ? 'active' : ''}
+            onClick={() => {
+              setActiveTab('orders');
+              fetchOrders();
+            }}
           >
-            Admin
+            Transaksi
           </button>
-        </nav>
+
+          <button onClick={handleLogout}>
+            Logout
+          </button>
+        </div>
       </header>
 
       <main className="container">
-        {view === 'kasir' ? (
+        <div style={{ marginBottom: '24px' }}>
+          <h2>
+            Halo, {user.name}!
+          </h2>
+          <p>
+            Login sebagai {user.role === 'admin' ? 'Admin' : 'Kasir'}
+          </p>
+        </div>
+
+        {message && (
+          <div
+            style={{
+              padding: '12px',
+              marginBottom: '18px',
+              background: '#edf4e5',
+              borderRadius: '8px',
+            }}
+          >
+            {message}
+          </div>
+        )}
+
+
+{/* HALAMAN KELOLA KATALOG */}
+{activeTab === 'catalog' && user.role === 'admin' && (
+  <section className="admin-section">
+    <div className="admin-heading">
+      <h2>Kelola Katalog 🍵</h2>
+      <p>Atur produk Matchamazu dengan mudah.</p>
+    </div>
+
+    <div className="admin-content">
+      <h3>Tambah Produk Baru</h3>
+      <p>Masukkan informasi produk yang ingin ditambahkan.</p>
+
+      <form onSubmit={editingProduct ? handleUpdateProduct : handleCreateProduct}>
+        <label>Nama Produk</label>
+        <input
+          className="search-input"
+          value={productName}
+          onChange={e => setProductName(e.target.value)}
+          placeholder="Contoh: Matcha Strawberry"
+          required
+        />
+
+        <label>Deskripsi Produk</label>
+        <textarea
+          className="search-input"
+          value={productDescription}
+          onChange={e => setProductDescription(e.target.value)}
+          placeholder="Deskripsi produk..."
+        />
+
+        <label>Harga Produk (Rp)</label>
+        <input
+          className="search-input"
+          type="number"
+          min="1"
+          value={productPrice}
+          onChange={e => setProductPrice(e.target.value)}
+          placeholder="Contoh: 28000"
+          required
+        />
+
+        <label>Stok Produk</label>
+        <input
+          className="search-input"
+          type="number"
+          min="0"
+          step="1"
+          value={productStock}
+          onChange={e => setProductStock(e.target.value)}
+          placeholder="Contoh: 25"
+          required
+        />
+
+        
+<label>Foto Produk</label>
+<input
+  className="search-input"
+  type="file"
+  accept="image/png, image/jpeg, image/webp"
+  onChange={e => setProductImage(e.target.files[0] || null)}
+/>
+{productImage && (
+  <p>Foto dipilih: {productImage.name}</p>
+)}
+
+
+        <button
+          className="pay-button"
+          type="submit"
+          disabled={loading}
+        >
+          {loading
+  ? 'Menyimpan...'
+  : editingProduct
+    ? 'Simpan Perubahan'
+    : '+ Tambah Produk'}
+        </button>
+        {editingProduct && (
+  <button
+    type="button"
+    className="pay-button"
+    onClick={() => {
+      setEditingProduct(null);
+      setProductName('');
+      setProductDescription('');
+      setProductPrice('');
+      setProductStock('');
+      setProductImage(null);
+    }}
+  >
+    Batal Edit
+  </button>
+)}
+      </form>
+    </div>
+
+    <div className="admin-content" style={{ marginTop: '25px' }}>
+      <h3>Daftar Produk</h3>
+      <p>Semua produk yang tersimpan di katalog Matchamazu.</p>
+
+      <div className="menu-grid">
+        {menus.map(menu => (
+          <div className="menu-card" key={menu.id}>
+            <div className="menu-image">
+              {menu.image ? (
+                <img src={menu.image} alt={menu.name} />
+              ) : (
+                <span>🍵</span>
+              )}
+            </div>
+
+            
+<div className="menu-info">
+  <h3>{menu.name}</h3>
+  <p>{menu.desc}</p>
+  <strong>{formatRupiah(menu.price)}</strong>
+  <p>Stok: {menu.stock}</p>
+
+  <button
+    type="button"
+    className="pay-button"
+    onClick={() => handleEditProduct(menu)}
+  >
+    ✏️ Edit Produk
+  </button>
+
+<button
+  type="button"
+  className="pay-button"
+  onClick={() => handleDeleteProduct(menu.id)}
+  disabled={loading}
+>
+  🗑️ Hapus Produk
+</button>
+
+</div>
+
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+)}
+
+
+        {/* HALAMAN KASIR */}
+        {activeTab === 'kasir' && (
           <div className="pos-layout">
             <section className="menu-section">
               <div className="section-heading">
                 <div>
                   <h2>Menu Matchamazu</h2>
-                  <p>Pilih minuman favorit pelanggan</p>
+                  <p>Pilih produk untuk pesanan pelanggan.</p>
                 </div>
               </div>
 
               <input
                 className="search-input"
                 type="text"
-                placeholder="Cari menu..."
+                placeholder="Cari produk..."
                 value={search}
                 onChange={event => setSearch(event.target.value)}
               />
+
+              {loading && <p>Memuat data...</p>}
 
               <div className="menu-grid">
                 {filteredMenus.map(menu => (
@@ -221,6 +831,7 @@ function App() {
                     className="menu-card"
                     key={menu.id}
                     onClick={() => addToCart(menu)}
+                    disabled={menu.stock <= 0}
                   >
                     <div
                       className="menu-image"
@@ -237,13 +848,16 @@ function App() {
                       <h3>{menu.name}</h3>
                       <p>{menu.desc}</p>
                       <strong>{formatRupiah(menu.price)}</strong>
+                      <p>Stok: {menu.stock}</p>
                     </div>
                   </button>
                 ))}
               </div>
 
-              {filteredMenus.length === 0 && (
-                <p className="empty-message">Menu tidak ditemukan.</p>
+              {!loading && filteredMenus.length === 0 && (
+                <p className="empty-message">
+                  Produk tidak ditemukan.
+                </p>
               )}
             </section>
 
@@ -254,7 +868,7 @@ function App() {
                 <div className="empty-cart">
                   <span>🛍️</span>
                   <p>Keranjang masih kosong.</p>
-                  <small>Pilih menu untuk memulai pesanan.</small>
+                  <small>Pilih produk untuk memulai pesanan.</small>
                 </div>
               ) : (
                 <div className="cart-items">
@@ -290,213 +904,251 @@ function App() {
 
               <button
                 className="pay-button"
-                disabled={cart.length === 0}
-                onClick={() => alert('Fitur pembayaran akan kita buat berikutnya!')}
+                disabled={cart.length === 0 || loading}
+                onClick={handleCheckout}
               >
-                Bayar Sekarang
+                {loading ? 'Memproses...' : 'Bayar Sekarang'}
               </button>
             </aside>
           </div>
-        ) : (
+        )}
+
+        {/* DASHBOARD ADMIN */}
+        {activeTab === 'dashboard' && user.role === 'admin' && (
           <section className="admin-section">
             <div className="admin-heading">
               <h2>Dashboard Admin</h2>
-              <p>Selamat datang di pengelolaan Matchamazu.</p>
+              <p>Ringkasan pengelolaan Matchamazu.</p>
             </div>
 
             <div className="admin-stats">
               <div>
-                <span>Total Menu</span>
+                <span>Total Produk</span>
                 <strong>{menus.length}</strong>
               </div>
 
               <div>
-                <span>Total Pesanan Aktif</span>
-                <strong>{cart.length}</strong>
+                <span>Total Transaksi</span>
+                <strong>{orders.length}</strong>
               </div>
 
               <div>
-                <span>Total Keranjang</span>
-                <strong>{formatRupiah(total)}</strong>
+                <span>Role Akun</span>
+                <strong>Admin</strong>
               </div>
             </div>
 
-            <div className="admin-navigation">
-              <button
-                className={adminTab === 'dashboard' ? 'selected' : ''}
-                onClick={() => setAdminTab('dashboard')}
-              >
-                Ringkasan
-              </button>
+            <div className="admin-content">
+              <h3>Produk Matchamazu</h3>
+              <p>Data produk yang tersimpan di database.</p>
 
-              <button
-                className={adminTab === 'menus' ? 'selected' : ''}
-                onClick={() => setAdminTab('menus')}
-              >
-                Kelola Menu
-              </button>
-            </div>
-
-            {adminTab === 'dashboard' ? (
-              <div className="admin-content">
-                <h3>Menu yang tersedia di kasir</h3>
-                <p>Berikut daftar menu aktif Matchamazu.</p>
-
-                <div className="admin-menu-preview">
-                  {menus.filter(menu => menu.active).map(menu => (
-                    <div className="admin-preview-item" key={menu.id}>
-                      <strong>{menu.name}</strong>
-                      <span>{formatRupiah(menu.price)}</span>
-                    </div>
-                  ))}
+              {menus.map(menu => (
+                <div
+                  key={menu.id}
+                  className="admin-preview-item"
+                >
+                  <strong>{menu.name}</strong>
+                  <span>{formatRupiah(menu.price)}</span>
                 </div>
-              </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* KELOLA KASIR */}
+        {activeTab === 'cashiers' && user.role === 'admin' && (
+          <section className="admin-section">
+            <div className="admin-heading">
+              <h2>Kelola Akun Kasir</h2>
+              <p>Buat akun baru untuk karyawan Kasir.</p>
+            </div>
+
+            <div className="admin-content">
+              <form onSubmit={handleCreateCashier}>
+                <label>Nama Kasir</label>
+                <input
+                  className="search-input"
+                  value={cashierName}
+                  onChange={event => setCashierName(event.target.value)}
+                  placeholder="Masukkan nama kasir"
+                  required
+                />
+
+                <label>Email Kasir</label>
+                <input
+                  className="search-input"
+                  type="email"
+                  value={cashierEmail}
+                  onChange={event => setCashierEmail(event.target.value)}
+                  placeholder="Masukkan email kasir"
+                  required
+                />
+
+                <label>Password Kasir</label>
+                <input
+                  className="search-input"
+                  type="password"
+                  minLength="8"
+                  value={cashierPassword}
+                  onChange={event => setCashierPassword(event.target.value)}
+                  placeholder="Minimal 8 karakter"
+                  required
+                />
+
+                <button
+                  className="pay-button"
+                  type="submit"
+                  disabled={loading}
+                >
+                  {loading ? 'Memproses...' : 'Buat Akun Kasir'}
+                </button>
+              </form>
+            </div>
+          </section>
+        )}
+
+        {/* RIWAYAT TRANSAKSI */}
+        {activeTab === 'orders' && (
+          <section className="admin-section">
+            <div className="admin-heading">
+              <h2>Riwayat Transaksi</h2>
+              <p>
+                {user.role === 'admin'
+                  ? 'Daftar seluruh transaksi.'
+                  : 'Daftar transaksi akun Kasir ini.'}
+              </p>
+            </div>
+
+            <button
+              className="add-menu-button"
+              onClick={fetchOrders}
+            >
+              Muat Ulang
+            </button>
+
+            {orders.length === 0 ? (
+              <p className="empty-message">
+                Belum ada transaksi.
+              </p>
             ) : (
-              <div className="admin-content">
-                <div className="admin-menu-heading">
-                  <div>
-                    <h3>Kelola Menu</h3>
-                    <p>Tambah, edit, dan atur menu Matchamazu.</p>
-                  </div>
+              
+<div className="admin-content">
 
-                  <button className="add-menu-button" onClick={openAddForm}>
-                    + Tambah Menu
-                  </button>
-                </div>
+{selectedOrder && (
+  <div
+    className="admin-content"
+    style={{
+      marginTop: '20px',
+      padding: '25px',
+      border: '2px solid #78965a',
+    }}
+  >
+    <div style={{
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: '12px',
+    }}>
+      <h3>Detail Pesanan #{selectedOrder.order_id}</h3>
 
-                <div className="admin-menu-list">
-                  {menus.map(menu => (
-                    <div
-                      className={`admin-menu-item ${!menu.active ? 'inactive' : ''}`}
-                      key={menu.id}
-                    >
-                      <div
-                        className="admin-menu-image"
-                        style={{ backgroundColor: menu.color }}
-                      >
-                        {menu.image ? (
-                          <img src={menu.image} alt={menu.name} />
-                        ) : (
-                          <span>🍵</span>
-                        )}
-                      </div>
+      <button
+        type="button"
+        className="pay-button"
+        onClick={() => setSelectedOrder(null)}
+      >
+        Tutup ✕
+      </button>
+    </div>
 
-                      <div className="admin-menu-detail">
-                        <strong>{menu.name}</strong>
-                        <span>{menu.desc}</span>
-                        <b>{formatRupiah(menu.price)}</b>
-                        <small className={menu.active ? 'status-active' : 'status-inactive'}>
-                          {menu.active ? 'Aktif' : 'Nonaktif'}
-                        </small>
-                      </div>
+    <p>
+      Kasir: {selectedOrder.cashier_name}
+    </p>
 
-                      <div className="admin-menu-actions">
-                        <button onClick={() => openEditForm(menu)}>
-                          Edit
-                        </button>
+    <p>
+      Tanggal: {new Date(
+        selectedOrder.created_at
+      ).toLocaleString('id-ID')}
+    </p>
 
-                        <button onClick={() => toggleMenu(menu.id)}>
-                          {menu.active ? 'Nonaktifkan' : 'Aktifkan'}
-                        </button>
+    <h3>Produk yang Dibeli</h3>
 
-                        <button
-                          className="delete-menu-button"
-                          onClick={() => deleteMenu(menu.id)}
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+    {selectedOrder.items.map(item => (
+      <div
+        key={item.detail_id}
+        className="admin-preview-item"
+      >
+        <div>
+          <strong>{item.product_name}</strong>
+          <p>
+            {item.quantity} × {formatRupiah(item.price)}
+          </p>
+        </div>
+
+        <strong>
+          {formatRupiah(
+            Number(item.quantity) * Number(item.price)
+          )}
+        </strong>
+      </div>
+    ))}
+
+    <div style={{
+      marginTop: '20px',
+      display: 'flex',
+      justifyContent: 'space-between',
+    }}>
+      <strong>Total Pembayaran</strong>
+      <strong>
+        {formatRupiah(selectedOrder.total_price)}
+      </strong>
+    </div>
+  </div>
+)}
+
+  {orders.map((order, index) => (
+    <div
+      className="admin-preview-item"
+      key={order.id || index}
+    >
+      <div>
+        <strong>
+          Pesanan #{order.id}
+        </strong>
+        <p>
+          {order.customer_name ||
+            order.user_name ||
+            'Transaksi Matchamazu'}
+        </p>
+      </div>
+
+      <div>
+        <strong>
+          {formatRupiah(
+            order.total_price ??
+            order.total_amount ??
+            order.total
+          )}
+        </strong>
+
+        <button
+          type="button"
+          className="pay-button"
+          onClick={() => fetchOrderDetail(order.id)}
+          disabled={loading}
+        >
+          Lihat Detail
+        </button>
+      </div>
+    </div>
+  ))}
+</div>
+
             )}
           </section>
         )}
       </main>
-
-      {showForm && (
-        <div className="modal-overlay" onClick={() => setShowForm(false)}>
-          <div className="menu-form-modal" onClick={event => event.stopPropagation()}>
-            <h2>{editingMenu !== null ? 'Edit Menu' : 'Tambah Menu'}</h2>
-            <p>Lengkapi informasi menu Matchamazu.</p>
-
-            <form onSubmit={saveMenu}>
-              <label htmlFor="menu-name">Nama Menu</label>
-              <input
-                id="menu-name"
-                type="text"
-                value={form.name}
-                onChange={event =>
-                  setForm({ ...form, name: event.target.value })
-                }
-                placeholder="Contoh: Matcha Latte"
-                required
-              />
-
-              <label htmlFor="menu-price">Harga (Rp)</label>
-              <input
-                id="menu-price"
-                type="number"
-                min="0"
-                value={form.price}
-                onChange={event =>
-                  setForm({ ...form, price: event.target.value })
-                }
-                placeholder="Contoh: 28000"
-                required
-              />
-
-              <label htmlFor="menu-desc">Deskripsi</label>
-              <textarea
-                id="menu-desc"
-                value={form.desc}
-                onChange={event =>
-                  setForm({ ...form, desc: event.target.value })
-                }
-                placeholder="Deskripsi singkat menu..."
-                rows="3"
-              />
-
-              <label htmlFor="menu-image">Gambar Menu</label>
-              <input
-                id="menu-image"
-                type="file"
-                accept="image/*"
-                onChange={handleImageChange}
-              />
-
-              {form.image && (
-                <div className="image-preview">
-                  <img src={form.image} alt="Preview menu" />
-                  <button
-                    type="button"
-                    onClick={() => setForm({ ...form, image: '' })}
-                  >
-                    Hapus gambar
-                  </button>
-                </div>
-              )}
-
-              <div className="form-actions">
-                <button type="submit" className="save-menu-button">
-                  Simpan Menu
-                </button>
-
-                <button
-                  type="button"
-                  className="cancel-menu-button"
-                  onClick={() => setShowForm(false)}
-                >
-                  Batal
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
-  )
+  );
 }
 
-export default App
+export default App;

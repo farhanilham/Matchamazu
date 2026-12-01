@@ -1,635 +1,941 @@
+
 require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const jwt = require('jsonwebtoken');
+
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs');
 
 const app = express();
+// Konfigurasi upload gambar produk
+const uploadDir = path.join(__dirname, 'uploads');
 
-// Middleware
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    const uniqueName =
+      Date.now() + '-' + Math.round(Math.random() * 1e9);
+
+    cb(
+      null,
+      uniqueName + path.extname(file.originalname).toLowerCase()
+    );
+  },
+});
+
+const upload = multer({
+  storage,
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+    ];
+
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Format gambar harus JPG, PNG, atau WEBP'));
+    }
+  },
+});
+const db = require('./db');
+const authRoutes = require('./auth');
+
+// Middleware utama
 app.use(cors());
 app.use(express.json());
+// Mengakses gambar produk dari folder uploads
+app.use('/uploads', express.static(uploadDir));
 
-const db = require('./db');
+// Pastikan JWT_SECRET tersedia
+if (!process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET belum diatur di file .env');
+}
 
-// API menampilkan semua pesanan
-app.get('/api/orders', (req, res) => {
-    const sql = `
-        SELECT
-            orders.id,
-            orders.user_id,
-            orders.total_price,
-            orders.status,
-            orders.created_at
-        FROM orders
-        ORDER BY orders.created_at DESC
-    `;
+// Routing autentikasi
+app.use('/api/auth', authRoutes);
 
-    db.query(sql, (err, results) => {
-        if (err) {
-            console.error('Gagal mengambil pesanan:', err);
+// Middleware verifikasi token
+function authenticateToken(req, res, next) {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.split(' ')[1];
 
-            return res.status(500).json({
-                success: false,
-                message: 'Gagal mengambil data pesanan'
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Data pesanan berhasil diambil',
-            data: results
-        });
+  if (!token) {
+    return res.status(401).json({
+      success: false,
+      message: 'Token tidak ditemukan',
     });
-});
+  }
 
-
-// API menampilkan detail satu pesanan
-app.get('/api/orders/:id', (req, res) => {
-    const orderId = Number(req.params.id);
-
-    // Validasi ID pesanan
-    if (!Number.isInteger(orderId) || orderId <= 0) {
-        return res.status(400).json({
-            success: false,
-            message: 'ID pesanan tidak valid'
-        });
+  jwt.verify(token, process.env.JWT_SECRET, (err, user) => {
+    if (err) {
+      return res.status(403).json({
+        success: false,
+        message: 'Token tidak valid atau kedaluwarsa',
+      });
     }
 
-    const sql = `
-        SELECT
-            orders.id AS order_id,
-            orders.user_id,
-            orders.total_price,
-            orders.status,
-            orders.created_at,
-            order_details.id AS detail_id,
-            order_details.product_id,
-            products.name AS product_name,
-            order_details.quantity,
-            order_details.price
-        FROM orders
-        LEFT JOIN order_details
-            ON orders.id = order_details.order_id
-        LEFT JOIN products
-            ON order_details.product_id = products.id
-        WHERE orders.id = ?
-    `;
+    req.user = user;
+    next();
+  });
+}
 
-    db.query(sql, [orderId], (err, results) => {
-        if (err) {
-            console.error('Gagal mengambil detail pesanan:', err);
-
-            return res.status(500).json({
-                success: false,
-                message: 'Gagal mengambil detail pesanan'
-            });
-        }
-
-        // Periksa apakah pesanan ditemukan
-        if (results.length === 0) {
-            return res.status(404).json({
-                success: false,
-                message: 'Pesanan tidak ditemukan'
-            });
-        }
-
-        // Susun data pesanan dan detail produknya
-        const order = {
-            order_id: results[0].order_id,
-            user_id: results[0].user_id,
-            total_price: results[0].total_price,
-            status: results[0].status,
-            created_at: results[0].created_at,
-            items: results
-                .filter(item => item.detail_id !== null)
-                .map(item => ({
-                    detail_id: item.detail_id,
-                    product_id: item.product_id,
-                    product_name: item.product_name,
-                    quantity: item.quantity,
-                    price: item.price
-                }))
-        };
-
-        return res.status(200).json({
-            success: true,
-            message: 'Detail pesanan berhasil diambil',
-            data: order
-        });
+// Middleware khusus Admin
+function requireAdmin(req, res, next) {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({
+      success: false,
+      message: 'Akses hanya untuk Admin',
     });
+  }
+
+  next();
+}
+
+// Helper query MySQL
+function query(sql, values = []) {
+  return new Promise((resolve, reject) => {
+    db.query(sql, values, (err, results) => {
+      if (err) reject(err);
+      else resolve(results);
+    });
+  });
+}
+
+// ======================================
+// API PRODUK
+// ======================================
+
+// Menampilkan semua produk
+app.get('/api/products', (req, res) => {
+  db.query('SELECT * FROM products', (err, results) => {
+    if (err) {
+      console.error('Gagal mengambil produk:', err);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal mengambil data produk',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Data produk berhasil diambil',
+      data: results,
+    });
+  });
 });
 
-// API menambahkan pesanan baru
-app.post('/api/orders', async (req, res) => {
-    const { user_id, items } = req.body;
 
-    // Validasi input
-    if (
-        !Number.isInteger(Number(user_id)) ||
-        Number(user_id) <= 0 ||
-        !Array.isArray(items) ||
-        items.length === 0
-    ) {
+// ======================================
+// API KELOLA PRODUK - KHUSUS ADMIN
+// ======================================
+
+
+// Menambahkan produk
+app.post(
+  '/api/products',
+  authenticateToken,
+  requireAdmin,
+  upload.single('image'),
+  async (req, res) => {
+    try {
+      const { name, description, price, stock } = req.body;
+
+      if (
+        !name?.trim() ||
+        !Number.isFinite(Number(price)) ||
+        Number(price) <= 0 ||
+        !Number.isInteger(Number(stock)) ||
+        Number(stock) < 0
+      ) {
         return res.status(400).json({
-            success: false,
-            message: 'user_id dan daftar items wajib diisi dengan benar'
+          success: false,
+          message: 'Nama, harga, atau stok produk tidak valid',
         });
+      }
+
+      const image = req.file
+        ? `/uploads/${req.file.filename}`
+        : null;
+
+      const result = await query(
+        `INSERT INTO products
+          (name, description, price, stock, image)
+         VALUES (?, ?, ?, ?, ?)`,
+        [
+          name.trim(),
+          description || '',
+          Number(price),
+          Number(stock),
+          image,
+        ]
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: 'Produk berhasil ditambahkan',
+        data: {
+          id: result.insertId,
+          image,
+        },
+      });
+    } catch (err) {
+      console.error('Gagal menambahkan produk:', err);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal menambahkan produk',
+      });
+    }
+  }
+);
+
+
+
+ // Mengedit produk
+app.put(
+  '/api/products/:id',
+  authenticateToken,
+  requireAdmin,
+  upload.single('image'),
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const { name, description, price, stock } = req.body;
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'ID produk tidak valid',
+        });
+      }
+
+      if (
+        !name?.trim() ||
+        !Number.isFinite(Number(price)) ||
+        Number(price) <= 0 ||
+        !Number.isInteger(Number(stock)) ||
+        Number(stock) < 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Data produk tidak valid',
+        });
+      }
+
+      // Ambil foto produk yang lama
+      const products = await query(
+        'SELECT id, image FROM products WHERE id = ?',
+        [id]
+      );
+
+      if (products.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Produk tidak ditemukan',
+        });
+      }
+
+      // Gunakan foto baru jika diunggah,
+      // jika tidak, pertahankan foto lama
+      const image = req.file
+        ? `/uploads/${req.file.filename}`
+        : products[0].image;
+
+      await query(
+        `UPDATE products
+         SET name = ?, description = ?, price = ?, stock = ?, image = ?
+         WHERE id = ?`,
+        [
+          name.trim(),
+          description || '',
+          Number(price),
+          Number(stock),
+          image,
+          id,
+        ]
+      );
+
+      return res.status(200).json({
+        success: true,
+        message: 'Produk berhasil diperbarui',
+      });
+    } catch (err) {
+      console.error('Gagal mengedit produk:', err);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal mengedit produk',
+      });
+    }
+  }
+);
+
+// Menghapus produk
+app.delete(
+  '/api/products/:id',
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'ID produk tidak valid',
+        });
+      }
+
+      const products = await query(
+        'SELECT id FROM products WHERE id = ?',
+        [id]
+      );
+
+      if (products.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Produk tidak ditemukan',
+        });
+      }
+
+      const usedProducts = await query(
+        'SELECT id FROM order_details WHERE product_id = ? LIMIT 1',
+        [id]
+      );
+
+      if (usedProducts.length > 0) {
+        return res.status(409).json({
+          success: false,
+          message: 'Produk sudah memiliki riwayat transaksi dan tidak dapat dihapus',
+        });
+      }
+
+      await query('DELETE FROM products WHERE id = ?', [id]);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Produk berhasil dihapus',
+      });
+    } catch (err) {
+      console.error('Gagal menghapus produk:', err);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal menghapus produk',
+      });
+    }
+  }
+);
+
+
+// ======================================
+// API PESANAN
+// ======================================
+
+// Menampilkan pesanan
+// Admin: seluruh pesanan
+// Kasir: pesanan miliknya sendiri
+app.get(
+  '/api/orders',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      let sql = `
+        SELECT
+          orders.id,
+          orders.user_id,
+          users.name AS cashier_name,
+          orders.total_price,
+          orders.status,
+          orders.created_at
+        FROM orders
+        JOIN users ON orders.user_id = users.id
+      `;
+
+      let values = [];
+
+      if (req.user.role !== 'admin') {
+        sql += ' WHERE orders.user_id = ?';
+        values.push(req.user.id);
+      }
+
+      sql += ' ORDER BY orders.created_at DESC';
+
+      const results = await query(sql, values);
+
+      return res.status(200).json({
+        success: true,
+        message: 'Data pesanan berhasil diambil',
+        data: results,
+      });
+    } catch (err) {
+      console.error('Gagal mengambil pesanan:', err);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal mengambil data pesanan',
+      });
+    }
+  }
+);
+
+// Melihat detail pesanan
+app.get(
+  '/api/orders/:id',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const orderId = Number(req.params.id);
+
+      if (!Number.isInteger(orderId) || orderId <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'ID pesanan tidak valid',
+        });
+      }
+
+      let sql = `
+        SELECT
+          orders.id AS order_id,
+          orders.user_id,
+          users.name AS cashier_name,
+          orders.total_price,
+          orders.status,
+          orders.created_at,
+          order_details.id AS detail_id,
+          order_details.product_id,
+          products.name AS product_name,
+          order_details.quantity,
+          order_details.price
+        FROM orders
+        JOIN users ON orders.user_id = users.id
+        LEFT JOIN order_details
+          ON orders.id = order_details.order_id
+        LEFT JOIN products
+          ON order_details.product_id = products.id
+        WHERE orders.id = ?
+      `;
+
+      const values = [orderId];
+
+      if (req.user.role !== 'admin') {
+        sql += ' AND orders.user_id = ?';
+        values.push(req.user.id);
+      }
+
+      const results = await query(sql, values);
+
+      if (results.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Pesanan tidak ditemukan',
+        });
+      }
+
+      const order = {
+        order_id: results[0].order_id,
+        user_id: results[0].user_id,
+        cashier_name: results[0].cashier_name,
+        total_price: results[0].total_price,
+        status: results[0].status,
+        created_at: results[0].created_at,
+        items: results
+          .filter(item => item.detail_id !== null)
+          .map(item => ({
+            detail_id: item.detail_id,
+            product_id: item.product_id,
+            product_name: item.product_name,
+            quantity: item.quantity,
+            price: item.price,
+          })),
+      };
+
+      return res.status(200).json({
+        success: true,
+        message: 'Detail pesanan berhasil diambil',
+        data: order,
+      });
+    } catch (err) {
+      console.error('Gagal mengambil detail pesanan:', err);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal mengambil detail pesanan',
+      });
+    }
+  }
+);
+
+// Membuat pesanan baru
+// user_id otomatis mengikuti akun yang sedang login
+app.post(
+  '/api/orders',
+  authenticateToken,
+  async (req, res) => {
+    const { items } = req.body;
+    let transactionStarted = false;
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Daftar produk wajib diisi',
+      });
     }
 
     for (const item of items) {
-        if (
-            !Number.isInteger(Number(item.product_id)) ||
-            Number(item.product_id) <= 0 ||
-            !Number.isInteger(Number(item.quantity)) ||
-            Number(item.quantity) <= 0
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: 'Setiap produk harus memiliki product_id dan quantity yang valid'
-            });
-        }
-    }
-
-    // Membuat helper agar query MySQL bisa menggunakan async/await
-    const query = (sql, values = []) => {
-        return new Promise((resolve, reject) => {
-            db.query(sql, values, (err, results) => {
-                if (err) reject(err);
-                else resolve(results);
-            });
+      if (
+        !Number.isInteger(Number(item.product_id)) ||
+        Number(item.product_id) <= 0 ||
+        !Number.isInteger(Number(item.quantity)) ||
+        Number(item.quantity) <= 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Product ID dan quantity tidak valid',
         });
-    };
+      }
+    }
 
     try {
-        // Mulai transaksi database
-        await new Promise((resolve, reject) => {
-            db.beginTransaction(err => {
-                if (err) reject(err);
-                else resolve();
-            });
+      await new Promise((resolve, reject) => {
+        db.beginTransaction(err => {
+          if (err) reject(err);
+          else {
+            transactionStarted = true;
+            resolve();
+          }
         });
+      });
 
-        // Periksa apakah user tersedia
-        const users = await query(
-            'SELECT id FROM users WHERE id = ?',
-            [Number(user_id)]
+      // Pastikan akun kasir masih tersedia
+      const users = await query(
+        'SELECT id FROM users WHERE id = ?',
+        [req.user.id]
+      );
+
+      if (users.length === 0) {
+        const error = new Error('Pengguna tidak ditemukan');
+        error.statusCode = 404;
+        throw error;
+      }
+
+      let totalPrice = 0;
+      const orderItems = [];
+
+      // Ambil harga dari database, bukan dari frontend
+      for (const item of items) {
+        const products = await query(
+          'SELECT id, price, stock FROM products WHERE id = ?',
+          [Number(item.product_id)]
         );
 
-        if (users.length === 0) {
-            const error = new Error('Pengguna tidak ditemukan');
-            error.statusCode = 404;
-            throw error;
+        if (products.length === 0) {
+          const error = new Error(
+            `Produk ID ${item.product_id} tidak ditemukan`
+          );
+          error.statusCode = 404;
+          throw error;
         }
 
-        let total_price = 0;
-        const orderItems = [];
+        const product = products[0];
+        const quantity = Number(item.quantity);
 
-        // Ambil harga produk langsung dari database
-        for (const item of items) {
-            const products = await query(
-                'SELECT id, price FROM products WHERE id = ?',
-                [Number(item.product_id)]
-            );
-
-            if (products.length === 0) {
-                const error = new Error(
-                    `Produk dengan ID ${item.product_id} tidak ditemukan`
-                );
-                error.statusCode = 404;
-                throw error;
-            }
-
-            const price = Number(products[0].price);
-            const quantity = Number(item.quantity);
-
-            total_price += price * quantity;
-
-            orderItems.push({
-                product_id: products[0].id,
-                quantity,
-                price
-            });
+        if (quantity > Number(product.stock)) {
+          const error = new Error(
+            `Stok ${product.id} tidak mencukupi`
+          );
+          error.statusCode = 400;
+          throw error;
         }
 
-        // Simpan data pesanan utama
-        const orderResult = await query(
-            `INSERT INTO orders (user_id, total_price, status)
-             VALUES (?, ?, 'pending')`,
-            [Number(user_id), total_price]
+        const price = Number(product.price);
+
+        totalPrice += price * quantity;
+
+        orderItems.push({
+          product_id: product.id,
+          quantity,
+          price,
+        });
+      }
+
+      // Simpan pesanan utama
+      const orderResult = await query(
+        `INSERT INTO orders
+          (user_id, total_price, status)
+         VALUES (?, ?, 'pending')`,
+        [req.user.id, totalPrice]
+      );
+
+      const orderId = orderResult.insertId;
+
+      // Simpan detail pesanan dan kurangi stok
+      for (const item of orderItems) {
+        await query(
+          `INSERT INTO order_details
+            (order_id, product_id, quantity, price)
+           VALUES (?, ?, ?, ?)`,
+          [
+            orderId,
+            item.product_id,
+            item.quantity,
+            item.price,
+          ]
         );
 
-        const order_id = orderResult.insertId;
+        await query(
+          'UPDATE products SET stock = stock - ? WHERE id = ?',
+          [item.quantity, item.product_id]
+        );
+      }
 
-        // Simpan detail setiap produk
-        for (const item of orderItems) {
-            await query(
-                `INSERT INTO order_details
-                 (order_id, product_id, quantity, price)
-                 VALUES (?, ?, ?, ?)`,
-                [
-                    order_id,
-                    item.product_id,
-                    item.quantity,
-                    item.price
-                ]
-            );
-        }
-
-        // Simpan transaksi jika semua query berhasil
-        await new Promise((resolve, reject) => {
-            db.commit(err => {
-                if (err) reject(err);
-                else resolve();
-            });
+      await new Promise((resolve, reject) => {
+        db.commit(err => {
+          if (err) reject(err);
+          else resolve();
         });
+      });
 
-        return res.status(201).json({
-            success: true,
-            message: 'Pesanan berhasil dibuat',
-            data: {
-                order_id,
-                user_id: Number(user_id),
-                total_price,
-                status: 'pending',
-                items: orderItems
-            }
-        });
+      transactionStarted = false;
 
+      return res.status(201).json({
+        success: true,
+        message: 'Pesanan berhasil dibuat',
+        data: {
+          order_id: orderId,
+          user_id: req.user.id,
+          total_price: totalPrice,
+          status: 'pending',
+          items: orderItems,
+        },
+      });
     } catch (err) {
-        // Batalkan transaksi jika terjadi kesalahan
-        db.rollback(() => {});
-
-        console.error('Gagal membuat pesanan:', err);
-
-        return res.status(err.statusCode || 500).json({
-            success: false,
-            message: err.statusCode
-                ? err.message
-                : 'Gagal membuat pesanan'
+      if (transactionStarted) {
+        await new Promise(resolve => {
+          db.rollback(() => resolve());
         });
+      }
+
+      console.error('Gagal membuat pesanan:', err);
+
+      return res.status(err.statusCode || 500).json({
+        success: false,
+        message: err.statusCode
+          ? err.message
+          : 'Gagal membuat pesanan',
+      });
     }
-});
+  }
+);
 
-
-// API mengedit pesanan
-app.put('/api/orders/:id', async (req, res) => {
+// Mengedit pesanan: khusus Admin
+app.put(
+  '/api/orders/:id',
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
     const orderId = Number(req.params.id);
     const { items } = req.body;
+    let transactionStarted = false;
 
-    // Validasi ID pesanan
     if (!Number.isInteger(orderId) || orderId <= 0) {
-        return res.status(400).json({
-            success: false,
-            message: 'ID pesanan tidak valid'
-        });
+      return res.status(400).json({
+        success: false,
+        message: 'ID pesanan tidak valid',
+      });
     }
 
-    // Validasi daftar produk
     if (!Array.isArray(items) || items.length === 0) {
-        return res.status(400).json({
-            success: false,
-            message: 'Daftar items wajib diisi'
-        });
+      return res.status(400).json({
+        success: false,
+        message: 'Daftar produk wajib diisi',
+      });
     }
 
     for (const item of items) {
-        if (
-            !Number.isInteger(Number(item.product_id)) ||
-            Number(item.product_id) <= 0 ||
-            !Number.isInteger(Number(item.quantity)) ||
-            Number(item.quantity) <= 0
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: 'Setiap produk harus memiliki product_id dan quantity yang valid'
-            });
-        }
-    }
-
-    // Helper untuk menjalankan query MySQL
-    const query = (sql, values = []) => {
-        return new Promise((resolve, reject) => {
-            db.query(sql, values, (err, results) => {
-                if (err) reject(err);
-                else resolve(results);
-            });
+      if (
+        !Number.isInteger(Number(item.product_id)) ||
+        Number(item.product_id) <= 0 ||
+        !Number.isInteger(Number(item.quantity)) ||
+        Number(item.quantity) <= 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Data produk tidak valid',
         });
-    };
+      }
+    }
 
     try {
-        // Mulai transaksi
-        await new Promise((resolve, reject) => {
-            db.beginTransaction(err => {
-                if (err) reject(err);
-                else resolve();
-            });
+      await new Promise((resolve, reject) => {
+        db.beginTransaction(err => {
+          if (err) reject(err);
+          else {
+            transactionStarted = true;
+            resolve();
+          }
         });
+      });
 
-        // Periksa apakah pesanan tersedia
-        const orders = await query(
-            'SELECT id FROM orders WHERE id = ?',
-            [orderId]
+      const orders = await query(
+        'SELECT id FROM orders WHERE id = ?',
+        [orderId]
+      );
+
+      if (orders.length === 0) {
+        const error = new Error('Pesanan tidak ditemukan');
+        error.statusCode = 404;
+        throw error;
+      }
+
+      let totalPrice = 0;
+      const orderItems = [];
+
+      for (const item of items) {
+        const products = await query(
+          'SELECT id, price FROM products WHERE id = ?',
+          [Number(item.product_id)]
         );
 
-        if (orders.length === 0) {
-            const error = new Error('Pesanan tidak ditemukan');
-            error.statusCode = 404;
-            throw error;
+        if (products.length === 0) {
+          const error = new Error('Produk tidak ditemukan');
+          error.statusCode = 404;
+          throw error;
         }
 
-        let total_price = 0;
-        const orderItems = [];
+        const price = Number(products[0].price);
+        const quantity = Number(item.quantity);
 
-        // Ambil harga produk dari database
-        for (const item of items) {
-            const products = await query(
-                'SELECT id, price FROM products WHERE id = ?',
-                [Number(item.product_id)]
-            );
+        totalPrice += price * quantity;
 
-            if (products.length === 0) {
-                const error = new Error(
-                    `Produk dengan ID ${item.product_id} tidak ditemukan`
-                );
-                error.statusCode = 404;
-                throw error;
-            }
+        orderItems.push({
+          product_id: products[0].id,
+          quantity,
+          price,
+        });
+      }
 
-            const price = Number(products[0].price);
-            const quantity = Number(item.quantity);
+      await query(
+        'UPDATE orders SET total_price = ? WHERE id = ?',
+        [totalPrice, orderId]
+      );
 
-            total_price += price * quantity;
+      await query(
+        'DELETE FROM order_details WHERE order_id = ?',
+        [orderId]
+      );
 
-            orderItems.push({
-                product_id: products[0].id,
-                quantity,
-                price
-            });
-        }
-
-        // Perbarui total harga pesanan
+      for (const item of orderItems) {
         await query(
-            'UPDATE orders SET total_price = ? WHERE id = ?',
-            [total_price, orderId]
+          `INSERT INTO order_details
+            (order_id, product_id, quantity, price)
+           VALUES (?, ?, ?, ?)`,
+          [
+            orderId,
+            item.product_id,
+            item.quantity,
+            item.price,
+          ]
         );
+      }
 
-        // Hapus detail pesanan lama
-        await query(
-            'DELETE FROM order_details WHERE order_id = ?',
-            [orderId]
-        );
-
-        // Simpan detail pesanan yang baru
-        for (const item of orderItems) {
-            await query(
-                `INSERT INTO order_details
-                 (order_id, product_id, quantity, price)
-                 VALUES (?, ?, ?, ?)`,
-                [
-                    orderId,
-                    item.product_id,
-                    item.quantity,
-                    item.price
-                ]
-            );
-        }
-
-        // Simpan transaksi
-        await new Promise((resolve, reject) => {
-            db.commit(err => {
-                if (err) reject(err);
-                else resolve();
-            });
+      await new Promise((resolve, reject) => {
+        db.commit(err => {
+          if (err) reject(err);
+          else resolve();
         });
+      });
 
-        return res.status(200).json({
-            success: true,
-            message: 'Pesanan berhasil diperbarui',
-            data: {
-                order_id: orderId,
-                total_price,
-                items: orderItems
-            }
-        });
+      transactionStarted = false;
 
+      return res.status(200).json({
+        success: true,
+        message: 'Pesanan berhasil diperbarui',
+        data: {
+          order_id: orderId,
+          total_price: totalPrice,
+          items: orderItems,
+        },
+      });
     } catch (err) {
-        db.rollback(() => {});
-
-        console.error('Gagal memperbarui pesanan:', err);
-
-        return res.status(err.statusCode || 500).json({
-            success: false,
-            message: err.statusCode
-                ? err.message
-                : 'Gagal memperbarui pesanan'
+      if (transactionStarted) {
+        await new Promise(resolve => {
+          db.rollback(() => resolve());
         });
+      }
+
+      console.error('Gagal memperbarui pesanan:', err);
+
+      return res.status(err.statusCode || 500).json({
+        success: false,
+        message: err.statusCode
+          ? err.message
+          : 'Gagal memperbarui pesanan',
+      });
     }
-});
+  }
+);
 
+// Mengubah status pesanan: khusus Admin
+app.patch(
+  '/api/orders/:id/status',
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const orderId = Number(req.params.id);
+      const { status } = req.body;
 
-// API mengubah status pesanan
-app.patch('/api/orders/:id/status', (req, res) => {
-    const orderId = Number(req.params.id);
-    const { status } = req.body;
-
-    // Status yang diperbolehkan
-    const allowedStatus = [
+      const allowedStatus = [
         'pending',
         'processing',
         'completed',
-        'cancelled'
-    ];
+        'cancelled',
+      ];
 
-    // Validasi ID pesanan
-    if (!Number.isInteger(orderId) || orderId <= 0) {
+      if (!Number.isInteger(orderId) || orderId <= 0) {
         return res.status(400).json({
-            success: false,
-            message: 'ID pesanan tidak valid'
+          success: false,
+          message: 'ID pesanan tidak valid',
         });
-    }
+      }
 
-    // Validasi status
-    if (!allowedStatus.includes(status)) {
+      if (!allowedStatus.includes(status)) {
         return res.status(400).json({
-            success: false,
-            message: 'Status tidak valid'
+          success: false,
+          message: 'Status tidak valid',
         });
-    }
+      }
 
-    // Periksa apakah pesanan tersedia
-    db.query(
+      const result = await query(
+        'UPDATE orders SET status = ? WHERE id = ?',
+        [status, orderId]
+      );
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Pesanan tidak ditemukan',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Status pesanan berhasil diperbarui',
+        data: {
+          order_id: orderId,
+          status,
+        },
+      });
+    } catch (err) {
+      console.error('Gagal mengubah status:', err);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal mengubah status pesanan',
+      });
+    }
+  }
+);
+
+// Menghapus pesanan: khusus Admin
+app.delete(
+  '/api/orders/:id',
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const orderId = Number(req.params.id);
+
+      if (!Number.isInteger(orderId) || orderId <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'ID pesanan tidak valid',
+        });
+      }
+
+      const orders = await query(
         'SELECT id FROM orders WHERE id = ?',
-        [orderId],
-        (err, results) => {
-            if (err) {
-                console.error('Gagal memeriksa pesanan:', err);
+        [orderId]
+      );
 
-                return res.status(500).json({
-                    success: false,
-                    message: 'Gagal memeriksa pesanan'
-                });
-            }
-
-            if (results.length === 0) {
-                return res.status(404).json({
-                    success: false,
-                    message: 'Pesanan tidak ditemukan'
-                });
-            }
-
-            // Perbarui status pesanan
-            db.query(
-                'UPDATE orders SET status = ? WHERE id = ?',
-                [status, orderId],
-                (err) => {
-                    if (err) {
-                        console.error('Gagal mengubah status:', err);
-
-                        return res.status(500).json({
-                            success: false,
-                            message: 'Gagal mengubah status pesanan'
-                        });
-                    }
-
-                    return res.status(200).json({
-                        success: true,
-                        message: 'Status pesanan berhasil diperbarui',
-                        data: {
-                            order_id: orderId,
-                            status
-                        }
-                    });
-                }
-            );
-        }
-    );
-});
-
-// API menghapus pesanan
-app.delete('/api/orders/:id', (req, res) => {
-    const orderId = Number(req.params.id);
-
-    // Validasi ID pesanan
-    if (!Number.isInteger(orderId) || orderId <= 0) {
-        return res.status(400).json({
-            success: false,
-            message: 'ID pesanan tidak valid'
+      if (orders.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Pesanan tidak ditemukan',
         });
+      }
+
+      await new Promise((resolve, reject) => {
+        db.beginTransaction(err => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+
+      try {
+        await query(
+          'DELETE FROM order_details WHERE order_id = ?',
+          [orderId]
+        );
+
+        await query(
+          'DELETE FROM orders WHERE id = ?',
+          [orderId]
+        );
+
+        await new Promise((resolve, reject) => {
+          db.commit(err => {
+            if (err) reject(err);
+            else resolve();
+          });
+        });
+      } catch (err) {
+        await new Promise(resolve => {
+          db.rollback(() => resolve());
+        });
+
+        throw err;
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Pesanan berhasil dihapus',
+        data: {
+          order_id: orderId,
+        },
+      });
+    } catch (err) {
+      console.error('Gagal menghapus pesanan:', err);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal menghapus pesanan',
+      });
     }
-
-    // Periksa apakah pesanan tersedia
-    db.query(
-        'SELECT id FROM orders WHERE id = ?',
-        [orderId],
-        (err, results) => {
-            if (err) {
-                console.error('Gagal memeriksa pesanan:', err);
-
-                return res.status(500).json({
-                    success: false,
-                    message: 'Gagal memeriksa pesanan'
-                });
-            }
-
-            if (results.length === 0) {
-                return res.status(404).json({
-                    success: false,
-                    message: 'Pesanan tidak ditemukan'
-                });
-            }
-
-            // Mulai transaksi penghapusan
-            db.beginTransaction(err => {
-                if (err) {
-                    return res.status(500).json({
-                        success: false,
-                        message: 'Gagal memulai transaksi'
-                    });
-                }
-
-                // Hapus detail pesanan terlebih dahulu
-                db.query(
-                    'DELETE FROM order_details WHERE order_id = ?',
-                    [orderId],
-                    err => {
-                        if (err) {
-                            return db.rollback(() => {
-                                res.status(500).json({
-                                    success: false,
-                                    message: 'Gagal menghapus detail pesanan'
-                                });
-                            });
-                        }
-
-                        // Hapus pesanan utama
-                        db.query(
-                            'DELETE FROM orders WHERE id = ?',
-                            [orderId],
-                            err => {
-                                if (err) {
-                                    return db.rollback(() => {
-                                        res.status(500).json({
-                                            success: false,
-                                            message: 'Gagal menghapus pesanan'
-                                        });
-                                    });
-                                }
-
-                                // Simpan transaksi
-                                db.commit(err => {
-                                    if (err) {
-                                        return db.rollback(() => {
-                                            res.status(500).json({
-                                                success: false,
-                                                message: 'Gagal menyimpan penghapusan pesanan'
-                                            });
-                                        });
-                                    }
-
-                                    return res.status(200).json({
-                                        success: true,
-                                        message: 'Pesanan berhasil dihapus',
-                                        data: {
-                                            order_id: orderId
-                                        }
-                                    });
-                                });
-                            }
-                        );
-                    }
-                );
-            });
-        }
-    );
-});
-
-// API menampilkan semua produk
-app.get('/api/products', (req, res) => {
-    const sql = 'SELECT * FROM products';
-
-    db.query(sql, (err, results) => {
-        if (err) {
-            console.error('Gagal mengambil produk:', err);
-
-            return res.status(500).json({
-                success: false,
-                message: 'Gagal mengambil data produk'
-            });
-        }
-
-        res.status(200).json({
-            success: true,
-            message: 'Data produk berhasil diambil',
-            data: results
-        });
-    });
-});
+  }
+);
 
 // Endpoint utama
 app.get('/', (req, res) => {
   res.status(200).json({
     success: true,
-    message: 'Backend Matchamazu berhasil dijalankan!'
+    message: 'Backend Matchamazu berhasil dijalankan!',
   });
 });
 
@@ -637,7 +943,7 @@ app.get('/', (req, res) => {
 app.use((req, res) => {
   res.status(404).json({
     success: false,
-    message: 'Endpoint tidak ditemukan'
+    message: 'Endpoint tidak ditemukan',
   });
 });
 
