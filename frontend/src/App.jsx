@@ -4,7 +4,15 @@ import './App.css';
 import api from './services/api';
 
 function formatRupiah(number) {
-  return 'Rp' + Number(number || 0).toLocaleString('id-ID');
+  return 'Rp ' + Number(number || 0).toLocaleString('id-ID');
+}
+
+function getProductCategory(name = '') {
+  const value = name.toLowerCase();
+  if (/roll|fries|kentang|takoyaki|cookies|cake|snack|roti|makanan/.test(value)) return 'Makanan';
+  if (/paket|combo|bundle|set/.test(value)) return 'Paket';
+  if (/snack|chips|keripik/.test(value)) return 'Snack';
+  return 'Minuman';
 }
 
 function App() {
@@ -16,7 +24,16 @@ function App() {
   const [menus, setMenus] = useState([]);
   const [cart, setCart] = useState([]);
   const [search, setSearch] = useState('');
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState('kasir');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [activeCategory, setActiveCategory] = useState('Semua');
+  const [discountEnabled, setDiscountEnabled] = useState(false);
+  const [aiQuestion, setAiQuestion] = useState('');
+  const [aiMessages, setAiMessages] = useState([
+    { role: 'assistant', text: 'Halo! Aku Matcha AI. Kamu bisa bertanya tentang penjualan, produk terlaris, dan performa toko. Untuk saat ini, jawaban masih berupa demo frontend.' }
+  ]);
+  const [analyticsRange, setAnalyticsRange] = useState('7 hari');
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,16 +43,7 @@ function App() {
   const [cashierEmail, setCashierEmail] = useState('');
   const [cashierPassword, setCashierPassword] = useState('');
 
-  // State Kelola Katalog
-const [productName, setProductName] = useState('');
-const [productDescription, setProductDescription] = useState('');
-const [productPrice, setProductPrice] = useState('');
-const [productStock, setProductStock] = useState('');
-const [productImage, setProductImage] = useState(null);
-const [editingProduct, setEditingProduct] = useState(null);
-
   const [orders, setOrders] = useState([]);
-  const [selectedOrder, setSelectedOrder] = useState(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -80,9 +88,7 @@ const [editingProduct, setEditingProduct] = useState(null);
         name: product.name,
         price: Number(product.price),
         desc: product.description || '',
-        image: product.image
-  ? `http://localhost:3000${product.image}`
-  : '',
+        image: product.image || '',
         stock: Number(product.stock || 0),
         color: '#8fae4a',
         active: true,
@@ -132,27 +138,18 @@ const [editingProduct, setEditingProduct] = useState(null);
     }
   }
 
-  
- // Logout
-function handleLogout() {
-  const confirmed = window.confirm(
-    'Apakah kamu yakin ingin logout dari Matchamazu?'
-  );
+  // Logout
+  function handleLogout() {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
 
-  if (!confirmed) return;
-
-  localStorage.removeItem('token');
-  localStorage.removeItem('user');
-
-  setUser(null);
-  setCart([]);
-  setOrders([]);
-  setMenus([]);
-  setSelectedOrder(null);
-  setActiveTab('dashboard');
-  setMessage('');
-}
-u
+    setUser(null);
+    setCart([]);
+    setOrders([]);
+    setMenus([]);
+    setActiveTab('dashboard');
+    setMessage('');
+  }
 
   // Menambahkan produk ke keranjang
   function addToCart(menu) {
@@ -213,6 +210,34 @@ u
   const filteredMenus = menus.filter(menu =>
     menu.name.toLowerCase().includes(search.toLowerCase())
   );
+
+  const analyticsOrders = orders || [];
+  const analyticsRevenue = analyticsOrders.reduce((sum, order) =>
+    sum + Number(order.total_price ?? order.total_amount ?? order.total ?? 0), 0);
+  const productSales = analyticsOrders.reduce((acc, order) => {
+    const details = order.items || order.order_items || order.details || [];
+    details.forEach(item => {
+      const name = item.product_name || item.name || item.product?.name || 'Produk';
+      const qty = Number(item.quantity || item.qty || 0);
+      acc[name] = (acc[name] || 0) + qty;
+    });
+    return acc;
+  }, {});
+  const topProducts = Object.entries(productSales).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxProductSales = Math.max(1, ...topProducts.map(item => item[1]));
+
+  function handleAskAI(event) {
+    event.preventDefault();
+    const question = aiQuestion.trim();
+    if (!question) return;
+    const reply = `Ini masih tampilan demo Tanya AI. Data transaksi yang sedang dimuat berjumlah ${analyticsOrders.length} transaksi dengan total nilai ${formatRupiah(analyticsRevenue)}. Setelah API AI dan data penjualan dari tim diintegrasikan, aku bisa memberikan analisis yang lebih spesifik untuk pertanyaan: "${question}".`;
+    setAiMessages(current => [
+      ...current,
+      { role: 'user', text: question },
+      { role: 'assistant', text: reply }
+    ]);
+    setAiQuestion('');
+  }
 
   // Checkout transaksi
   async function handleCheckout() {
@@ -275,24 +300,6 @@ u
     }
   }
 
-async function fetchOrderDetail(orderId) {
-  try {
-    setLoading(true);
-    setMessage('');
-
-    const response = await api.get(`/orders/${orderId}`);
-
-    setSelectedOrder(response.data.data);
-  } catch (error) {
-    setMessage(
-      error.response?.data?.message ||
-      'Gagal mengambil detail transaksi.'
-    );
-  } finally {
-    setLoading(false);
-  }
-}
-
   // Membuat akun Kasir oleh Admin
   async function handleCreateCashier(event) {
     event.preventDefault();
@@ -324,133 +331,6 @@ async function fetchOrderDetail(orderId) {
       setLoading(false);
     }
   }
-
-  
-// Menambahkan produk
-async function handleCreateProduct(event) {
-  event.preventDefault();
-
-  try {
-    setLoading(true);
-    setMessage('');
-
-    const formData = new FormData();
-
-    formData.append('name', productName);
-    formData.append('description', productDescription);
-    formData.append('price', Number(productPrice));
-    formData.append('stock', Number(productStock));
-
-    if (productImage) {
-      formData.append('image', productImage);
-    }
-
-    await api.post('/products', formData);
-
-    setMessage('Produk berhasil ditambahkan!');
-
-    setProductName('');
-    setProductDescription('');
-    setProductPrice('');
-    setProductStock('');
-    setProductImage(null);
-
-    await fetchProducts();
-  } catch (error) {
-    setMessage(
-      error.response?.data?.message ||
-      'Gagal menambahkan produk.'
-    );
-  } finally {
-    setLoading(false);
-  }
-}
-
-
-function handleEditProduct(menu) {
-  setEditingProduct(menu);
-  setProductName(menu.name);
-  setProductDescription(menu.desc || '');
-  setProductPrice(String(menu.price));
-  setProductStock(String(menu.stock));
-  setProductImage(null);
-
-  window.scrollTo({
-    top: 0,
-    behavior: 'smooth',
-  });
-}
-
-async function handleUpdateProduct(event) {
-  event.preventDefault();
-
-  if (!editingProduct) return;
-
-  try {
-    setLoading(true);
-    setMessage('');
-
-    const formData = new FormData();
-
-    formData.append('name', productName);
-    formData.append('description', productDescription);
-    formData.append('price', Number(productPrice));
-    formData.append('stock', Number(productStock));
-
-    if (productImage) {
-      formData.append('image', productImage);
-    }
-
-    await api.put(`/products/${editingProduct.id}`, formData);
-
-    setMessage('Produk berhasil diperbarui!');
-
-    setEditingProduct(null);
-    setProductName('');
-    setProductDescription('');
-    setProductPrice('');
-    setProductStock('');
-    setProductImage(null);
-
-    await fetchProducts();
-  } catch (error) {
-    setMessage(
-      error.response?.data?.message ||
-      'Gagal memperbarui produk.'
-    );
-  } finally {
-    setLoading(false);
-  }
-}
-
-async function handleDeleteProduct(id) {
-  const confirmed = window.confirm(
-    'Apakah kamu yakin ingin menghapus produk ini?'
-  );
-
-  if (!confirmed) return;
-
-  try {
-    setLoading(true);
-    setMessage('');
-
-    await api.delete(`/products/${id}`);
-
-    setMessage('Produk berhasil dihapus!');
-
-    await fetchProducts();
-  } catch (error) {
-    setMessage(
-      error.response?.data?.message ||
-      'Gagal menghapus produk.'
-    );
-  } finally {
-    setLoading(false);
-  }
-}
-
-
-
 
   // Tampilan Login
   if (!user) {
@@ -576,65 +456,59 @@ async function handleDeleteProduct(id) {
 
   // Tampilan utama setelah login
   return (
-    <div className="app">
-      <header className="header">
-        <div className="brand">
-          <h1>Matchamazu</h1>
-          <span>抹茶 Kasir</span>
+    <div className={`app-shell ${mobileMenuOpen ? 'mobile-menu-open' : ''} ${mobileCartOpen ? 'mobile-cart-view' : ''}`}>
+      <button className="mobile-sidebar-backdrop" aria-label="Tutup menu" onClick={() => setMobileMenuOpen(false)} />
+      <aside className="sidebar">
+        <div className="brand sidebar-brand">
+          <div className="brand-mark">🍵</div>
+          <div>
+            <h1>Matchamazu</h1>
+            <span>抹茶 Cafe</span>
+          </div>
         </div>
 
-        <div className="tabs">
-          {user.role === 'admin' && (
-            <>
-              <button
-                className={activeTab === 'dashboard' ? 'active' : ''}
-                onClick={() => setActiveTab('dashboard')}
-              >
-                Dashboard
-              </button>
-
-              <button
-                className={activeTab === 'cashiers' ? 'active' : ''}
-                onClick={() => setActiveTab('cashiers')}
-              >
-                Kelola Kasir
-              </button>
-
-              <button
-  className={activeTab === 'catalog' ? 'active' : ''}
-  onClick={() => {
-    setActiveTab('catalog');
-    fetchProducts();
-  }}
->
-  Kelola Katalog
-</button>
-            </>
-          )}
-
-          <button
-            className={activeTab === 'kasir' ? 'active' : ''}
-            onClick={() => setActiveTab('kasir')}
-          >
-            Kasir
+        <nav className="sidebar-nav" aria-label="Menu utama">
+          <button className={activeTab === 'kasir' ? 'active' : ''} onClick={() => { setActiveTab('kasir'); setMobileMenuOpen(false); }}>
+            <span className="nav-icon">🛒</span> Kasir (POS)
           </button>
-
-          <button
-            className={activeTab === 'orders' ? 'active' : ''}
-            onClick={() => {
-              setActiveTab('orders');
-              fetchOrders();
-            }}
-          >
-            Transaksi
+          <button className={activeTab === 'orders' ? 'active' : ''} onClick={() => { setActiveTab('orders'); setMobileMenuOpen(false); fetchOrders(); }}>
+            <span className="nav-icon">◷</span> Riwayat Transaksi
           </button>
-
-          <button onClick={handleLogout}>
-            Logout
+          <button className={activeTab === 'products' ? 'active' : ''} onClick={() => { setActiveTab('products'); setMobileMenuOpen(false); }}>
+            <span className="nav-icon">▣</span> Produk
           </button>
-        </div>
-      </header>
+          <button className={activeTab === 'stock' ? 'active' : ''} onClick={() => { setActiveTab('stock'); setMobileMenuOpen(false); }}>
+            <span className="nav-icon">▤</span> Stok Bahan
+          </button>
+          <button className={activeTab === 'reports' ? 'active' : ''} onClick={() => { setActiveTab('reports'); setMobileMenuOpen(false); fetchOrders(); }}>
+            <span className="nav-icon">▥</span> Analitik Penjualan
+          </button>
+          <button className={activeTab === 'ai' ? 'active' : ''} onClick={() => { setActiveTab('ai'); setMobileMenuOpen(false); }}>
+            <span className="nav-icon">✦</span> Tanya AI
+          </button>
+          <button className={activeTab === 'settings' ? 'active' : ''} onClick={() => { setActiveTab('settings'); setMobileMenuOpen(false); }}>
+            <span className="nav-icon">⚙</span> Pengaturan
+          </button>
+        </nav>
 
+        <button className="logout-button" onClick={() => { setMobileMenuOpen(false); handleLogout(); }}>
+          <span className="nav-icon">↪</span> Keluar
+        </button>
+      </aside>
+
+      <div className="main-area">
+        <header className="topbar">
+          <button type="button" className="mobile-menu-button" onClick={() => setMobileMenuOpen(true)} aria-label="Buka menu">☰</button>
+          <div className="topbar-title">
+            <h2>{activeTab === 'kasir' ? 'Kasir (POS)' : activeTab === 'orders' ? 'Riwayat Transaksi' : activeTab === 'products' ? 'Produk' : activeTab === 'stock' ? 'Stok Bahan' : activeTab === 'reports' ? 'Analitik Penjualan' : activeTab === 'ai' ? 'Tanya AI' : 'Pengaturan'}</h2>
+            <p>Selamat datang, {user.name}</p>
+          </div>
+          <div className="topbar-right">
+            <span className="topbar-chip">▣ {new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <span className="topbar-chip">◷ {new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+            <span className="user-chip"><span className="user-avatar">♙</span>{user.role === 'admin' ? 'Admin' : 'Kasir'}</span>
+          </div>
+        </header>
       <main className="container">
         <div style={{ marginBottom: '24px' }}>
           <h2>
@@ -658,211 +532,110 @@ async function handleDeleteProduct(id) {
           </div>
         )}
 
-
-{/* HALAMAN KELOLA KATALOG */}
-{activeTab === 'catalog' && user.role === 'admin' && (
-  <section className="admin-section">
-    <div className="admin-heading">
-      <h2>Kelola Katalog 🍵</h2>
-      <p>Atur produk Matchamazu dengan mudah.</p>
-    </div>
-
-    <div className="admin-content">
-      <h3>Tambah Produk Baru</h3>
-      <p>Masukkan informasi produk yang ingin ditambahkan.</p>
-
-      <form onSubmit={editingProduct ? handleUpdateProduct : handleCreateProduct}>
-        <label>Nama Produk</label>
-        <input
-          className="search-input"
-          value={productName}
-          onChange={e => setProductName(e.target.value)}
-          placeholder="Contoh: Matcha Strawberry"
-          required
-        />
-
-        <label>Deskripsi Produk</label>
-        <textarea
-          className="search-input"
-          value={productDescription}
-          onChange={e => setProductDescription(e.target.value)}
-          placeholder="Deskripsi produk..."
-        />
-
-        <label>Harga Produk (Rp)</label>
-        <input
-          className="search-input"
-          type="number"
-          min="1"
-          value={productPrice}
-          onChange={e => setProductPrice(e.target.value)}
-          placeholder="Contoh: 28000"
-          required
-        />
-
-        <label>Stok Produk</label>
-        <input
-          className="search-input"
-          type="number"
-          min="0"
-          step="1"
-          value={productStock}
-          onChange={e => setProductStock(e.target.value)}
-          placeholder="Contoh: 25"
-          required
-        />
-
-        
-<label>Foto Produk</label>
-<input
-  className="search-input"
-  type="file"
-  accept="image/png, image/jpeg, image/webp"
-  onChange={e => setProductImage(e.target.files[0] || null)}
-/>
-{productImage && (
-  <p>Foto dipilih: {productImage.name}</p>
-)}
-
-
-        <button
-          className="pay-button"
-          type="submit"
-          disabled={loading}
-        >
-          {loading
-  ? 'Menyimpan...'
-  : editingProduct
-    ? 'Simpan Perubahan'
-    : '+ Tambah Produk'}
-        </button>
-        {editingProduct && (
-  <button
-    type="button"
-    className="pay-button"
-    onClick={() => {
-      setEditingProduct(null);
-      setProductName('');
-      setProductDescription('');
-      setProductPrice('');
-      setProductStock('');
-      setProductImage(null);
-    }}
-  >
-    Batal Edit
-  </button>
-)}
-      </form>
-    </div>
-
-    <div className="admin-content" style={{ marginTop: '25px' }}>
-      <h3>Daftar Produk</h3>
-      <p>Semua produk yang tersimpan di katalog Matchamazu.</p>
-
-      <div className="menu-grid">
-        {menus.map(menu => (
-          <div className="menu-card" key={menu.id}>
-            <div className="menu-image">
-              {menu.image ? (
-                <img src={menu.image} alt={menu.name} />
-              ) : (
-                <span>🍵</span>
-              )}
-            </div>
-
-            
-<div className="menu-info">
-  <h3>{menu.name}</h3>
-  <p>{menu.desc}</p>
-  <strong>{formatRupiah(menu.price)}</strong>
-  <p>Stok: {menu.stock}</p>
-
-  <button
-    type="button"
-    className="pay-button"
-    onClick={() => handleEditProduct(menu)}
-  >
-    ✏️ Edit Produk
-  </button>
-
-<button
-  type="button"
-  className="pay-button"
-  onClick={() => handleDeleteProduct(menu.id)}
-  disabled={loading}
->
-  🗑️ Hapus Produk
-</button>
-
-</div>
-
-          </div>
-        ))}
-      </div>
-    </div>
-  </section>
-)}
-
-
         {/* HALAMAN KASIR */}
         {activeTab === 'kasir' && (
+          <>
           <div className="pos-layout">
             <section className="menu-section">
-              <div className="section-heading">
-                <div>
-                  <h2>Menu Matchamazu</h2>
-                  <p>Pilih produk untuk pesanan pelanggan.</p>
+              <div className="catalog-toolbar">
+                <div className="catalog-search-wrap">
+                  <span className="search-symbol">⌕</span>
+                  <input
+                    className="search-input catalog-search"
+                    type="text"
+                    placeholder="Cari menu (mis. Matcha, Latte, dll)"
+                    value={search}
+                    onChange={event => setSearch(event.target.value)}
+                  />
                 </div>
+                <button
+                  className="barcode-button"
+                  type="button"
+                  title="Scan barcode (fitur kamera akan dihubungkan nanti)"
+                  onClick={() => setMessage('Fitur scan barcode akan dihubungkan pada tahap berikutnya.')}
+                >
+                  ▥
+                </button>
               </div>
 
-              <input
-                className="search-input"
-                type="text"
-                placeholder="Cari produk..."
-                value={search}
-                onChange={event => setSearch(event.target.value)}
-              />
-
-              {loading && <p>Memuat data...</p>}
-
-              <div className="menu-grid">
-                {filteredMenus.map(menu => (
+              <div className="category-tabs">
+                {[
+                  { name: 'Semua', icon: '' },
+                  
+                ].map(category => (
                   <button
-                    className="menu-card"
-                    key={menu.id}
-                    onClick={() => addToCart(menu)}
-                    disabled={menu.stock <= 0}
+                    type="button"
+                    key={category.name}
+                    className={`category-button ${activeCategory === category.name ? 'selected' : ''}`}
+                    onClick={() => setActiveCategory(category.name)}
                   >
-                    <div
-                      className="menu-image"
-                      style={{ backgroundColor: menu.color }}
-                    >
-                      {menu.image ? (
-                        <img src={menu.image} alt={menu.name} />
-                      ) : (
-                        <span>🍵</span>
-                      )}
-                    </div>
-
-                    <div className="menu-info">
-                      <h3>{menu.name}</h3>
-                      <p>{menu.desc}</p>
-                      <strong>{formatRupiah(menu.price)}</strong>
-                      <p>Stok: {menu.stock}</p>
-                    </div>
+                    {category.icon && <span>{category.icon}</span>}
+                    {category.name}
                   </button>
                 ))}
               </div>
 
-              {!loading && filteredMenus.length === 0 && (
-                <p className="empty-message">
-                  Produk tidak ditemukan.
-                </p>
+              {loading && <p className="loading-label">Memuat produk...</p>}
+
+              <div className="menu-grid">
+                {menus
+                  .filter(menu => menu.name.toLowerCase().includes(search.toLowerCase()))
+                  .filter(menu => activeCategory === 'Semua' || getProductCategory(menu.name) === activeCategory)
+                  .map(menu => (
+                    <article className="menu-card" key={menu.id}>
+                      <button
+                        type="button"
+                        className="menu-card-main"
+                        onClick={() => addToCart(menu)}
+                        disabled={menu.stock <= 0}
+                        aria-label={`Tambah ${menu.name} ke pesanan`}
+                      >
+                        <div className="menu-image" style={{ backgroundColor: menu.color }}>
+                          {menu.image ? (
+                            <img src={menu.image} alt={menu.name} />
+                          ) : (
+                            <span>🍵</span>
+                          )}
+                        </div>
+                        <div className="menu-info">
+                          <h3>{menu.name}</h3>
+                          <strong>{formatRupiah(menu.price)}</strong>
+                          {menu.stock <= 0 && <small className="stock-empty">Stok habis</small>}
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className="add-product-button"
+                        onClick={() => addToCart(menu)}
+                        disabled={menu.stock <= 0}
+                        aria-label={`Tambah satu ${menu.name}`}
+                      >
+                        +
+                      </button>
+                    </article>
+                  ))}
+              </div>
+
+              {!loading && menus.filter(menu =>
+                menu.name.toLowerCase().includes(search.toLowerCase()) &&
+                (activeCategory === 'Semua' || getProductCategory(menu.name) === activeCategory)
+              ).length === 0 && (
+                <p className="empty-message">Produk tidak ditemukan.</p>
               )}
             </section>
 
-            <aside className="cart-panel">
-              <h2>Pesanan</h2>
+            <aside className={`cart-panel ${mobileCartOpen ? 'mobile-cart-open' : ''}`}>
+              <div className="cart-heading">
+                <h2>Pesanan ({cart.reduce((sum, item) => sum + item.qty, 0)})</h2>
+                <button
+                  type="button"
+                  className="clear-cart-button"
+                  onClick={() => setCart([])}
+                  disabled={cart.length === 0}
+                >
+                  ♜ Hapus Semua
+                </button>
+              </div>
 
               {cart.length === 0 ? (
                 <div className="empty-cart">
@@ -874,43 +647,89 @@ async function handleDeleteProduct(id) {
                 <div className="cart-items">
                   {cart.map(item => (
                     <div className="cart-item" key={item.id}>
-                      <div>
+                      <div className="cart-item-thumb">
+                        {item.image ? <img src={item.image} alt="" /> : <span>🍵</span>}
+                      </div>
+                      <div className="cart-item-details">
                         <h4>{item.name}</h4>
                         <p>{formatRupiah(item.price)}</p>
                       </div>
-
                       <div className="quantity">
-                        <button onClick={() => changeQty(item.id, -1)}>
-                          −
-                        </button>
+                        <button type="button" onClick={() => changeQty(item.id, -1)}>−</button>
                         <span>{item.qty}</span>
-                        <button onClick={() => changeQty(item.id, 1)}>
-                          +
-                        </button>
+                        <button type="button" onClick={() => changeQty(item.id, 1)}>+</button>
                       </div>
-
-                      <strong>
-                        {formatRupiah(item.price * item.qty)}
-                      </strong>
+                      <button
+                        type="button"
+                        className="remove-item-button"
+                        title={`Hapus ${item.name}`}
+                        onClick={() => setCart(current => current.filter(product => product.id !== item.id))}
+                      >
+                        ⋮
+                      </button>
                     </div>
                   ))}
                 </div>
               )}
 
-              <div className="cart-total">
-                <span>Total</span>
-                <strong>{formatRupiah(total)}</strong>
+              <div className="cart-summary">
+                <div className="summary-row">
+                  <span>Subtotal ({cart.reduce((sum, item) => sum + item.qty, 0)} item)</span>
+                  <strong>{formatRupiah(total)}</strong>
+                </div>
+                <div className="summary-row discount-row">
+                  <span>Diskon</span>
+                  <button
+                    type="button"
+                    className="discount-button"
+                    onClick={() => setDiscountEnabled(value => !value)}
+                    disabled={cart.length === 0}
+                  >
+                    {discountEnabled ? '✓ Diskon 5% aktif' : '+ Tambah Diskon'}
+                  </button>
+                </div>
+                <div className="summary-row">
+                  <span>Pajak (0%)</span>
+                  <strong>{formatRupiah(0)}</strong>
+                </div>
+                <div className="grand-total">
+                  <strong>Total Bayar</strong>
+                  <strong>{formatRupiah(total - (discountEnabled ? total * 0.05 : 0))}</strong>
+                </div>
               </div>
 
-              <button
-                className="pay-button"
-                disabled={cart.length === 0 || loading}
-                onClick={handleCheckout}
-              >
-                {loading ? 'Memproses...' : 'Bayar Sekarang'}
-              </button>
+              <div className="cart-actions">
+                <button
+                  type="button"
+                  className="save-order-button"
+                  disabled={cart.length === 0}
+                  onClick={() => {
+                    const savedOrders = JSON.parse(localStorage.getItem('matchamazu_saved_orders') || '[]');
+                    savedOrders.push({
+                      id: Date.now(),
+                      items: cart,
+                      total: total - (discountEnabled ? total * 0.05 : 0),
+                      savedAt: new Date().toISOString()
+                    });
+                    localStorage.setItem('matchamazu_saved_orders', JSON.stringify(savedOrders));
+                    setMessage('Pesanan berhasil disimpan di perangkat ini.');
+                  }}
+                >
+                  ♧ Simpan Pesanan
+                </button>
+                <button
+                  type="button"
+                  className="pay-button"
+                  disabled={cart.length === 0 || loading}
+                  onClick={handleCheckout}
+                >
+                  ▣ {loading ? 'Memproses...' : 'Bayar'}
+                </button>
+              </div>
             </aside>
           </div>
+          <button type="button" className="mobile-cart-toggle" onClick={() => setMobileCartOpen(value => !value)}><span>🛒 Pesanan ({cart.reduce((sum, item) => sum + item.qty, 0)})</span><strong>{formatRupiah(total - (discountEnabled ? total * 0.05 : 0))}</strong><span>›</span></button>
+          </>
         )}
 
         {/* DASHBOARD ADMIN */}
@@ -1031,122 +850,178 @@ async function handleDeleteProduct(id) {
                 Belum ada transaksi.
               </p>
             ) : (
-              
-<div className="admin-content">
+              <div className="admin-content">
+                {orders.map((order, index) => (
+                  <div
+                    className="admin-preview-item"
+                    key={order.id || index}
+                  >
+                    <div>
+                      <strong>
+                        Pesanan #{order.id}
+                      </strong>
+                      <p>
+                        {order.customer_name ||
+                          order.user_name ||
+                          'Transaksi Matchamazu'}
+                      </p>
+                      <small>
+                        Status: {order.status || 'pending'}
+                      </small>
+                    </div>
 
-{selectedOrder && (
-  <div
-    className="admin-content"
-    style={{
-      marginTop: '20px',
-      padding: '25px',
-      border: '2px solid #78965a',
-    }}
-  >
-    <div style={{
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: '12px',
-    }}>
-      <h3>Detail Pesanan #{selectedOrder.order_id}</h3>
-
-      <button
-        type="button"
-        className="pay-button"
-        onClick={() => setSelectedOrder(null)}
-      >
-        Tutup ✕
-      </button>
-    </div>
-
-    <p>
-      Kasir: {selectedOrder.cashier_name}
-    </p>
-
-    <p>
-      Tanggal: {new Date(
-        selectedOrder.created_at
-      ).toLocaleString('id-ID')}
-    </p>
-
-    <h3>Produk yang Dibeli</h3>
-
-    {selectedOrder.items.map(item => (
-      <div
-        key={item.detail_id}
-        className="admin-preview-item"
-      >
-        <div>
-          <strong>{item.product_name}</strong>
-          <p>
-            {item.quantity} × {formatRupiah(item.price)}
-          </p>
-        </div>
-
-        <strong>
-          {formatRupiah(
-            Number(item.quantity) * Number(item.price)
-          )}
-        </strong>
-      </div>
-    ))}
-
-    <div style={{
-      marginTop: '20px',
-      display: 'flex',
-      justifyContent: 'space-between',
-    }}>
-      <strong>Total Pembayaran</strong>
-      <strong>
-        {formatRupiah(selectedOrder.total_price)}
-      </strong>
-    </div>
-  </div>
-)}
-
-  {orders.map((order, index) => (
-    <div
-      className="admin-preview-item"
-      key={order.id || index}
-    >
-      <div>
-        <strong>
-          Pesanan #{order.id}
-        </strong>
-        <p>
-          {order.customer_name ||
-            order.user_name ||
-            'Transaksi Matchamazu'}
-        </p>
-      </div>
-
-      <div>
-        <strong>
-          {formatRupiah(
-            order.total_price ??
-            order.total_amount ??
-            order.total
-          )}
-        </strong>
-
-        <button
-          type="button"
-          className="pay-button"
-          onClick={() => fetchOrderDetail(order.id)}
-          disabled={loading}
-        >
-          Lihat Detail
-        </button>
-      </div>
-    </div>
-  ))}
-</div>
-
+                    <strong>
+                      {formatRupiah(order.total_price ?? order.total_amount ?? order.total)}
+                    </strong>
+                  </div>
+                ))}
+              </div>
             )}
           </section>
         )}
+        {activeTab === 'reports' && (
+          <section className="analytics-page">
+            <div className="analytics-intro">
+              <div>
+                <h2>Analitik Penjualan</h2>
+                <p>Pantau performa penjualan dan temukan insight untuk Matchamazu.</p>
+              </div>
+              <button className="analytics-refresh" onClick={fetchOrders} disabled={loading}>
+                ↻ {loading ? 'Memuat...' : 'Perbarui Data'}
+              </button>
+            </div>
+
+            <div className="analytics-note">
+              <span>ⓘ</span>
+              <p>Ringkasan dihitung dari data transaksi yang tersedia melalui API. Grafik produk memerlukan detail item pada data transaksi.</p>
+            </div>
+
+            <div className="analytics-kpis">
+              <article className="analytics-kpi">
+                <span>Total Pendapatan</span>
+                <strong>{formatRupiah(analyticsRevenue)}</strong>
+                <small>Akumulasi transaksi yang dimuat</small>
+              </article>
+              <article className="analytics-kpi">
+                <span>Total Transaksi</span>
+                <strong>{analyticsOrders.length}</strong>
+                <small>Pesanan tercatat</small>
+              </article>
+              <article className="analytics-kpi">
+                <span>Rata-rata Transaksi</span>
+                <strong>{formatRupiah(analyticsOrders.length ? analyticsRevenue / analyticsOrders.length : 0)}</strong>
+                <small>Nilai rata-rata per pesanan</small>
+              </article>
+              <article className="analytics-kpi">
+                <span>Produk dalam Katalog</span>
+                <strong>{menus.length}</strong>
+                <small>Produk tersedia di sistem</small>
+              </article>
+            </div>
+
+            <div className="analytics-grid">
+              <article className="analytics-card">
+                <div className="analytics-card-heading">
+                  <div><h3>Produk Terlaris</h3><p>Berdasarkan jumlah item dalam detail transaksi</p></div>
+                </div>
+                {topProducts.length ? (
+                  <div className="product-ranking">
+                    {topProducts.map(([name, qty], index) => (
+                      <div className="ranking-row" key={name}>
+                        <div className="ranking-label"><span>{index + 1}. {name}</span><strong>{qty} terjual</strong></div>
+                        <div className="ranking-track"><span style={{ width: `${(qty / maxProductSales) * 100}%` }} /></div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="analytics-empty">
+                    <span>📊</span>
+                    <strong>Belum ada data produk terjual</strong>
+                    <p>Grafik akan terisi jika API riwayat transaksi menyertakan detail item produk.</p>
+                  </div>
+                )}
+              </article>
+
+              <article className="analytics-card">
+                <div className="analytics-card-heading">
+                  <div><h3>Ringkasan Transaksi</h3><p>Status transaksi yang dimuat dari server</p></div>
+                </div>
+                {analyticsOrders.length ? (
+                  <div className="status-summary">
+                    {['completed', 'processing', 'pending', 'cancelled'].map(status => {
+                      const count = analyticsOrders.filter(order => String(order.status || '').toLowerCase() === status).length;
+                      return <div className="status-summary-row" key={status}><span>{status === 'completed' ? 'Selesai' : status === 'processing' ? 'Diproses' : status === 'pending' ? 'Menunggu' : 'Dibatalkan'}</span><strong>{count}</strong></div>;
+                    })}
+                  </div>
+                ) : (
+                  <div className="analytics-empty"><span>🧾</span><strong>Belum ada transaksi</strong><p>Data ringkasan akan muncul setelah transaksi tercatat.</p></div>
+                )}
+              </article>
+            </div>
+
+            <article className="analytics-card analytics-table-card">
+              <div className="analytics-card-heading"><div><h3>Transaksi Terbaru</h3><p>Daftar transaksi yang berhasil dimuat</p></div></div>
+              {analyticsOrders.length ? (
+                <div className="analytics-table-wrap">
+                  <table className="analytics-table">
+                    <thead><tr><th>ID Pesanan</th><th>Tanggal</th><th>Status</th><th>Total</th></tr></thead>
+                    <tbody>
+                      {analyticsOrders.slice(0, 8).map((order, index) => (
+                        <tr key={order.id || index}>
+                          <td>#{order.id || index + 1}</td>
+                          <td>{order.created_at ? new Date(order.created_at).toLocaleDateString('id-ID') : '—'}</td>
+                          <td><span className="analytics-status">{order.status || 'Tidak diketahui'}</span></td>
+                          <td>{formatRupiah(order.total_price ?? order.total_amount ?? order.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : <p className="analytics-no-data">Belum ada transaksi untuk ditampilkan.</p>}
+            </article>
+          </section>
+        )}
+
+        {activeTab === 'ai' && (
+          <section className="ai-page">
+            <div className="ai-welcome">
+              <div className="ai-avatar">✦</div>
+              <div><h2>Halo, aku Matcha AI!</h2><p>Asisten bisnis Matchamazu untuk membantu memahami data penjualan.</p></div>
+            </div>
+            <div className="ai-suggestions">
+              {['Produk apa yang paling laris?', 'Bagaimana ringkasan penjualan?', 'Apa yang perlu ditingkatkan dari toko?'].map(question => (
+                <button type="button" key={question} onClick={() => setAiQuestion(question)}>{question} <span>↗</span></button>
+              ))}
+            </div>
+            <div className="ai-chat-panel">
+              <div className="ai-chat-header"><strong>Percakapan</strong><span>Mode demo frontend</span></div>
+              <div className="ai-chat-messages">
+                {aiMessages.map((message, index) => (
+                  <div className={`ai-message ${message.role}`} key={index}>
+                    <span className="ai-message-avatar">{message.role === 'assistant' ? '✦' : 'Kamu'}</span>
+                    <p>{message.text}</p>
+                  </div>
+                ))}
+              </div>
+              <form className="ai-chat-form" onSubmit={handleAskAI}>
+                <input value={aiQuestion} onChange={event => setAiQuestion(event.target.value)} placeholder="Tanyakan sesuatu tentang bisnis Matchamazu..." />
+                <button type="submit" disabled={!aiQuestion.trim()}>Kirim ↑</button>
+              </form>
+              <small className="ai-disclaimer">Jawaban saat ini hanya simulasi tampilan. Integrasi layanan Generative AI akan dilakukan bersama tim.</small>
+            </div>
+          </section>
+        )}
+
+        {['products', 'stock', 'settings'].includes(activeTab) && (
+          <section className="admin-section placeholder-section">
+            <div className="admin-heading">
+              <h2>{activeTab === 'products' ? 'Produk' : activeTab === 'stock' ? 'Stok Bahan' : activeTab === 'reports' ? 'Analitik Penjualan' : activeTab === 'ai' ? 'Tanya AI' : 'Pengaturan'}</h2>
+              <p>Menu ini sudah disiapkan pada navigasi. Fitur detailnya akan kita buat setelah tampilan utama selesai.</p>
+            </div>
+          </section>
+        )}
       </main>
+      </div>
     </div>
   );
 }
