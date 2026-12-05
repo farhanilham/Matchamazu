@@ -1,21 +1,38 @@
 import pandas as pd
 
-df = pd.read_excel("machine-learning/dataset/Matchamazu_Clean_Dataset.xlsx")
+file_path = "machine-learning/dataset/Dataset Matchamazu.xlsx"
 
-print("=== TRANSAKSI NEGATIF ===")
-print(df[df["total_amount"] < 0])
+df = pd.read_excel(
+    file_path,
+    sheet_name="Transaksi_Bersih"
+)
+
+# Gunakan transaksi yang selesai saja
+df = df[
+    df["Status_Pesanan"].astype(str).str.strip().str.casefold()
+    == "selesai"
+].copy()
+
+print("=" * 50)
+print("PEMERIKSAAN NILAI TRANSAKSI MATCHAMAZU")
+print("=" * 50)
+
+print("\n=== TRANSAKSI NEGATIF ===")
+print(df[df["Total_Transaksi"] < 0])
 
 print("\n=== TRANSAKSI NOL ===")
-print(df[df["total_amount"] == 0])
+print(df[df["Total_Transaksi"] == 0])
 
 print("\n=== TRANSAKSI DI ATAS 100000 ===")
-print(df[df["total_amount"] > 100000])
+print(df[df["Total_Transaksi"] > 100000])
 
 print("\n=== JUMLAH TRANSAKSI NEGATIF ===")
-print((df["total_amount"] < 0).sum())
+print((df["Total_Transaksi"] < 0).sum())
 
 print("\n=== JUMLAH TRANSAKSI NOL ===")
-print((df["total_amount"] == 0).sum())
+print((df["Total_Transaksi"] == 0).sum())
 
 print("\n=== JUMLAH TRANSAKSI DI ATAS 100000 ===")
-print((df["total_amount"] > 100000).sum())
+print((df["Total_Transaksi"] > 100000).sum())
+
+print("\nPemeriksaan nilai transaksi selesai.")

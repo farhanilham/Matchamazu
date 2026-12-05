@@ -1,13 +1,13 @@
 hasil_baseline = {
     "Linear Regression": {
-        "MAE": 26463.4622114577463,
-        "RMSE": 33298.57891741055,
-        "R2": -0.007727266415665346
+        "MAE": 24290.106399888216,
+        "RMSE": 30813.742491809586,
+        "R2": 0.03896326471809686
     },
     "Random Forest Regressor": {
-        "MAE": 28287.613333333335,
-        "RMSE": 34815.16598065042,
-        "R2": -0.10161172714819178
+        "MAE": 28339.54197349043,
+        "RMSE": 35304.15821122943,
+        "R2": -0.26154519080587013
     }
 }
 
@@ -21,5 +21,6 @@ for model, metrik in hasil_baseline.items():
 
 print("\n=== KESIMPULAN ===")
 print("Linear Regression memiliki hasil baseline lebih baik.")
-print("Kedua model belum menunjukkan performa prediksi yang baik.")
+print("Random Forest belum menunjukkan performa prediksi yang baik.")
+print("Linear Regression menjadi model baseline terbaik sementara.")
 print("Model akan dilanjutkan ke tahap eksperimen perbaikan.")

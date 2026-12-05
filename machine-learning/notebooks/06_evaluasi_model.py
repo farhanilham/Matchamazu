@@ -8,24 +8,34 @@ from sklearn.metrics import mean_absolute_error
 from sklearn.metrics import mean_squared_error
 from sklearn.metrics import r2_score
 
-# Membaca dataset
-file_path = "machine-learning/dataset/Matchamazu_Clean_Dataset.xlsx"
-df = pd.read_excel(file_path)
-
-# Mengolah fitur waktu
-df["transaction_datetime"] = pd.to_datetime(
-    df["transaction_datetime"]
+file_path = "machine-learning/dataset/Dataset Matchamazu.xlsx"
+df = pd.read_excel(
+    file_path,
+    sheet_name="Transaksi_Bersih"
 )
 
-df["hour"] = df["transaction_datetime"].dt.hour
-df["day"] = df["transaction_datetime"].dt.day
-df["month"] = df["transaction_datetime"].dt.month
-df["day_of_week"] = df["transaction_datetime"].dt.day_of_week
 
-# Mengubah payment method menjadi numerik
+df = df[
+    df["Status_Pesanan"].astype(str).str.strip().str.casefold()
+    == "selesai"
+].copy()
+
+# Mengolah fitur waktu
+df["Tanggal_Waktu_Transaksi"] = pd.to_datetime(
+    df["Tanggal_Waktu_Transaksi"]
+)
+
+df["hour"] = df["Tanggal_Waktu_Transaksi"].dt.hour
+df["day"] = df["Tanggal_Waktu_Transaksi"].dt.day
+df["month"] = df["Tanggal_Waktu_Transaksi"].dt.month
+df["day_of_week"] = (
+    df["Tanggal_Waktu_Transaksi"].dt.day_of_week
+)
+
+# Mengubah metode pembayaran menjadi numerik
 df = pd.get_dummies(
     df,
-    columns=["payment_method"],
+    columns=["Metode_Pembayaran"],
     dtype=int
 )
 
@@ -39,13 +49,13 @@ feature_columns = [
 
 payment_columns = [
     column for column in df.columns
-    if column.startswith("payment_method_")
+    if column.startswith("Metode_Pembayaran_")
 ]
 
 feature_columns.extend(payment_columns)
 
 X = df[feature_columns]
-y = df["total_amount"]
+y = df["Total_Transaksi"]
 
 # Membagi data training dan testing
 X_train, X_test, y_train, y_test = train_test_split(
@@ -66,7 +76,7 @@ random_forest_model = RandomForestRegressor(
 )
 random_forest_model.fit(X_train, y_train)
 
-# Melakukan prediksi
+# Prediksi
 linear_predictions = linear_model.predict(X_test)
 random_forest_predictions = random_forest_model.predict(X_test)
 
@@ -103,7 +113,13 @@ rf_r2 = r2_score(
 )
 
 # Menampilkan hasil
-print("=== EVALUASI LINEAR REGRESSION ===")
+print("=== INFORMASI DATA ===")
+print("Jumlah transaksi:", len(df))
+print("Jumlah data training:", len(X_train))
+print("Jumlah data testing:", len(X_test))
+print("Fitur:", feature_columns)
+
+print("\n=== EVALUASI LINEAR REGRESSION ===")
 print("MAE:", linear_mae)
 print("RMSE:", linear_rmse)
 print("R2 Score:", linear_r2)

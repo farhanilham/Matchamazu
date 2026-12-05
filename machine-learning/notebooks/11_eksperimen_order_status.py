@@ -4,28 +4,32 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-file_path = "machine-learning/dataset/Matchamazu_Clean_Dataset.xlsx"
-df = pd.read_excel(file_path)
+file_path = "machine-learning/dataset/Dataset Matchamazu.xlsx"
+df = pd.read_excel(file_path, sheet_name="Transaksi_Bersih")
 
-df["transaction_datetime"] = pd.to_datetime(df["transaction_datetime"])
+df = df[
+    df["Status_Pesanan"].astype(str).str.strip().str.casefold()
+    == "selesai"
+].copy()
 
-df["hour"] = df["transaction_datetime"].dt.hour
-df["day"] = df["transaction_datetime"].dt.day
-df["month"] = df["transaction_datetime"].dt.month
-df["day_of_week"] = df["transaction_datetime"].dt.day_of_week
+df["Tanggal_Waktu_Transaksi"] = pd.to_datetime(
+    df["Tanggal_Waktu_Transaksi"]
+)
+
+df["hour"] = df["Tanggal_Waktu_Transaksi"].dt.hour
+df["day"] = df["Tanggal_Waktu_Transaksi"].dt.day
+df["month"] = df["Tanggal_Waktu_Transaksi"].dt.month
+df["day_of_week"] = df["Tanggal_Waktu_Transaksi"].dt.dayofweek
 
 base_features = [
     "hour",
     "day",
     "month",
     "day_of_week",
-    "payment_method"
+    "Metode_Pembayaran"
 ]
 
-features_with_status = base_features.copy()
-
-if "order_status" in df.columns:
-    features_with_status.append("order_status")
+features_with_status = base_features + ["Status_Pesanan"]
 
 experiments = [
     ("Tanpa Order Status", base_features),
@@ -36,10 +40,10 @@ results = []
 
 for experiment_name, feature_list in experiments:
     X = df[feature_list].copy()
-    y = df["total_amount"]
+    y = df["Total_Transaksi"]
 
     categorical_columns = [
-        column for column in ["payment_method", "order_status"]
+        column for column in ["Metode_Pembayaran", "Status_Pesanan"]
         if column in X.columns
     ]
 
@@ -66,7 +70,6 @@ for experiment_name, feature_list in experiments:
 
     for model_name, model in models.items():
         model.fit(X_train, y_train)
-
         predictions = model.predict(X_test)
 
         mae = mean_absolute_error(y_test, predictions)
@@ -83,7 +86,10 @@ for experiment_name, feature_list in experiments:
 
 results_df = pd.DataFrame(results)
 
-print("=== HASIL EKSPERIMEN ORDER STATUS ===")
+print("=== INFORMASI DATA ===")
+print("Jumlah transaksi:", len(df))
+
+print("\n=== HASIL EKSPERIMEN ORDER STATUS ===")
 print(results_df.to_string(index=False))
 
 print("\nEksperimen order status selesai.")

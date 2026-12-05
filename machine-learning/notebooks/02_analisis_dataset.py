@@ -1,37 +1,43 @@
+
 import pandas as pd
 import matplotlib.pyplot as plt
 
-# Membaca dataset
-file_path = "machine-learning/dataset/Matchamazu_Clean_Dataset.xlsx"
-df = pd.read_excel(file_path)
+file_path = "machine-learning/dataset/Dataset Matchamazu.xlsx"
+df = pd.read_excel(file_path, sheet_name="Transaksi_Bersih")
 
+df["Tanggal_Waktu_Transaksi"] = pd.to_datetime(
+    df["Tanggal_Waktu_Transaksi"]
+)
 
 print("\n=== DISTRIBUSI STATUS PESANAN ===")
-print(df["order_status"].value_counts())
+print(df["Status_Pesanan"].value_counts())
+
+print("\n=== DISTRIBUSI STATUS PEMBAYARAN ===")
+print(df["Status_Pembayaran"].value_counts())
 
 print("\n=== DISTRIBUSI METODE PEMBAYARAN ===")
-print(df["payment_method"].value_counts())
+print(df["Metode_Pembayaran"].value_counts())
 
 print("\n=== STATISTIK TOTAL TRANSAKSI ===")
-print(df["total_amount"].describe())
+print(df["Total_Transaksi"].describe())
 
-print("\n=== TOTAL NOMINAL BERDASARKAN STATUS ===")
+print("\n=== TOTAL NOMINAL BERDASARKAN STATUS PESANAN ===")
 print(
-    df.groupby("order_status")["total_amount"]
+    df.groupby("Status_Pesanan")["Total_Transaksi"]
     .agg(["count", "sum", "mean"])
 )
 
 print("\n=== TOTAL NOMINAL BERDASARKAN PEMBAYARAN ===")
 print(
-    df.groupby("payment_method")["total_amount"]
+    df.groupby("Metode_Pembayaran")["Total_Transaksi"]
     .agg(["count", "sum", "mean"])
 )
 
-df["month"] = df["transaction_datetime"].dt.to_period("M")
+df["Bulan"] = df["Tanggal_Waktu_Transaksi"].dt.to_period("M")
 
-monthly_transactions = df.groupby("month").agg(
-    jumlah_transaksi=("transaction_id", "count"),
-    total_omzet=("total_amount", "sum")
+monthly_transactions = df.groupby("Bulan").agg(
+    jumlah_transaksi=("ID_Transaksi", "count"),
+    total_omzet=("Total_Transaksi", "sum")
 )
 
 print("\n=== ANALISIS TRANSAKSI PER BULAN ===")
@@ -49,7 +55,7 @@ plt.xticks(rotation=45)
 plt.tight_layout()
 plt.show()
 
-df["order_status"].value_counts().plot(
+df["Status_Pesanan"].value_counts().plot(
     kind="bar",
     figsize=(8, 5),
     title="Distribusi Status Pesanan"

@@ -1,0 +1,12 @@
+Eksperimen,Model,MAE,RMSE,R2
+Baseline,Linear Regression,24290.1064,30813.742492,0.038963
+Baseline,Random Forest,28339.541973,35304.158211,-0.261545
+Perbaikan Model,Linear Regression,24290.1064,30813.742492,0.038963
+Perbaikan Model,Random Forest Improved,27186.384492,33696.727141,-0.149282
+Fitur Tambahan,Linear Regression,24142.076033,30917.430021,0.032485
+Fitur Tambahan,Random Forest Improved,27150.584754,33635.280122,-0.145094
+Order Status,Linear Regression,24290.1064,30813.742492,0.038963
+Order Status,Random Forest dengan Status,28199.271232,35107.073452,-0.247499
+Model Alternatif,Gradient Boosting,27611.127231,34510.747467,-0.205479
+Outlier,Linear Regression,23363.441108,28202.33942,-0.017423
+Outlier,Random Forest,25575.162406,30159.328858,-0.163523

@@ -4,59 +4,57 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-file_path = "machine-learning/dataset/Matchamazu_Clean_Dataset.xlsx"
-df = pd.read_excel(file_path)
+file_path = "machine-learning/dataset/Dataset Matchamazu.xlsx"
+df = pd.read_excel(file_path, sheet_name="Transaksi_Bersih")
 
-df["transaction_datetime"] = pd.to_datetime(df["transaction_datetime"])
+df = df[
+    df["Status_Pesanan"].astype(str).str.strip().str.casefold()
+    == "selesai"
+].copy()
 
-df["day_of_week"] = df["transaction_datetime"].dt.day_of_week
-df["day"] = df["transaction_datetime"].dt.day
-df["month"] = df["transaction_datetime"].dt.month
-df["hour"] = df["transaction_datetime"].dt.hour
+df["Tanggal_Waktu_Transaksi"] = pd.to_datetime(
+    df["Tanggal_Waktu_Transaksi"]
+)
+
+df["day_of_week"] = df["Tanggal_Waktu_Transaksi"].dt.dayofweek
+df["day"] = df["Tanggal_Waktu_Transaksi"].dt.day
+df["month"] = df["Tanggal_Waktu_Transaksi"].dt.month
+df["hour"] = df["Tanggal_Waktu_Transaksi"].dt.hour
 
 feature_columns = [
     "day_of_week",
     "day",
     "month",
     "hour",
-    "payment_method"
+    "Metode_Pembayaran"
 ]
 
-X = df[feature_columns]
-y = df["total_amount"]
-
-X = pd.get_dummies(X, columns=["payment_method"], dtype=int)
-
-Q1 = y.quantile(0.25)
-Q3 = y.quantile(0.75)
+Q1 = df["Total_Transaksi"].quantile(0.25)
+Q3 = df["Total_Transaksi"].quantile(0.75)
 IQR = Q3 - Q1
 
 lower_bound = Q1 - 1.5 * IQR
 upper_bound = Q3 + 1.5 * IQR
 
 df_filtered = df[
-    (df["total_amount"] >= lower_bound) &
-    (df["total_amount"] <= upper_bound)
+    (df["Total_Transaksi"] >= lower_bound) &
+    (df["Total_Transaksi"] <= upper_bound)
 ].copy()
 
-df_filtered["day_of_week"] = df_filtered["transaction_datetime"].dt.day_of_week
-df_filtered["day"] = df_filtered["transaction_datetime"].dt.day
-df_filtered["month"] = df_filtered["transaction_datetime"].dt.month
-df_filtered["hour"] = df_filtered["transaction_datetime"].dt.hour
+X = df[feature_columns]
+X = pd.get_dummies(X, columns=["Metode_Pembayaran"], dtype=int)
+y = df["Total_Transaksi"]
 
 X_filtered = df_filtered[feature_columns]
-y_filtered = df_filtered["total_amount"]
-
 X_filtered = pd.get_dummies(
     X_filtered,
-    columns=["payment_method"],
+    columns=["Metode_Pembayaran"],
     dtype=int
 )
+y_filtered = df_filtered["Total_Transaksi"]
 
-X_filtered, X_original = X_filtered.align(
-    X,
-    join="left",
-    axis=1,
+X_filtered = X_filtered.reindex(
+    columns=X.columns,
     fill_value=0
 )
 
@@ -79,7 +77,6 @@ results = []
 
 for model_name, model in models.items():
     model.fit(X_train, y_train)
-
     predictions = model.predict(X_test)
 
     mae = mean_absolute_error(y_test, predictions)
