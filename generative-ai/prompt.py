@@ -11,3 +11,7 @@ Aturan menjawab:
 - Jika pertanyaan tidak berkaitan dengan penjualan Matchamazu,
   tolak dengan sopan dan arahkan kembali ke topik penjualan.
 """
+
+HASIL_ANALISIS = """
+[GANTI dengan hasil analisis dari notebook.]
+"""

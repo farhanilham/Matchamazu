@@ -1,18 +1,20 @@
-
 import os
 import time
+
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+
 from prompt import KONTEKS_BISNIS
 from data_penjualan import ringkasan_penjualan
+from hasil_analisis import HASIL_ANALISIS
 
-# Mengambil API Key dari file .env
+
 load_dotenv()
 
 client = genai.Client(
     api_key=os.getenv("GEMINI_API_KEY"),
-    http_options=types.HttpOptions(timeout=20000)
+    http_options=types.HttpOptions(timeout=60000)
 )
 
 MODEL = "gemini-3.5-flash"
@@ -20,17 +22,28 @@ MAKS_COBA = 2
 
 
 def tanya_ai(pertanyaan, data_penjualan=None):
-    # Menangani input kosong
     if not pertanyaan or not pertanyaan.strip():
         return "Pertanyaan tidak boleh kosong. Silakan ketik pertanyaanmu."
 
-    # Mengambil ringkasan data penjualan
+    # Ambil ringkasan dari dataset jika belum diberikan
     if data_penjualan is None:
-        data_penjualan = ringkasan_penjualan()
+        try:
+            data_penjualan = ringkasan_penjualan()
+        except Exception as e:
+            print(f"Gagal membaca data penjualan: {e}")
+            return "Data penjualan belum dapat dibaca. Silakan coba lagi nanti."
 
-    isi = f"Data penjualan:\n{data_penjualan}\n\nPertanyaan: {pertanyaan}"
+    isi = f"""
+HASIL ANALISIS DATA PENJUALAN:
+{HASIL_ANALISIS}
 
-    # Mengirim pertanyaan ke Gemini dengan mekanisme retry
+RINGKASAN DATA PENJUALAN:
+{data_penjualan}
+
+PERTANYAAN PEMILIK:
+{pertanyaan}
+"""
+
     for percobaan in range(1, MAKS_COBA + 1):
         try:
             print("Gemini sedang memproses pertanyaan...")
@@ -43,7 +56,10 @@ def tanya_ai(pertanyaan, data_penjualan=None):
                 ),
             )
 
-            return response.text
+            if response.text:
+                return response.text
+
+            return "Maaf, AI belum menghasilkan jawaban. Silakan coba dengan pertanyaan lain."
 
         except Exception as e:
             print(f"Percobaan {percobaan} gagal: {e}")
@@ -54,7 +70,6 @@ def tanya_ai(pertanyaan, data_penjualan=None):
     return "Layanan AI sedang sibuk. Silakan coba lagi nanti."
 
 
-# Menjalankan program
 if __name__ == "__main__":
     print("Tanya AI Matchamazu (ketik 'keluar' untuk berhenti)")
 
