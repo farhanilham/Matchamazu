@@ -647,7 +647,6 @@ app.post(
 app.put(
   '/api/orders/:id',
   authenticateToken,
-  requireAdmin,
   async (req, res) => {
     const orderId = Number(req.params.id);
     const { items } = req.body;
@@ -692,8 +691,9 @@ app.put(
         });
       });
 
+      // Ambil pesanan dan kunci selama transaksi
       const orders = await query(
-        'SELECT id FROM orders WHERE id = ?',
+        'SELECT id, user_id, status FROM orders WHERE id = ? FOR UPDATE',
         [orderId]
       );
 
@@ -703,13 +703,71 @@ app.put(
         throw error;
       }
 
+      const order = orders[0];
+
+      // Pesanan completed tidak boleh diedit
+      if (order.status === 'completed') {
+        const error = new Error(
+          'Pesanan yang sudah selesai tidak dapat diedit'
+        );
+        error.statusCode = 403;
+        throw error;
+      }
+
+      // Cashier hanya boleh mengedit pesanan miliknya
+      if (
+        req.user.role === 'cashier' &&
+        Number(order.user_id) !== Number(req.user.id)
+      ) {
+        const error = new Error(
+          'Kamu hanya dapat mengedit pesanan milikmu sendiri'
+        );
+        error.statusCode = 403;
+        throw error;
+      }
+
+      // Hanya admin dan cashier yang boleh mengedit
+      if (!['admin', 'cashier'].includes(req.user.role)) {
+        const error = new Error('Akses ditolak');
+        error.statusCode = 403;
+        throw error;
+      }
+
+      // Ambil detail pesanan lama
+      const oldDetails = await query(
+        'SELECT product_id, quantity FROM order_details WHERE order_id = ?',
+        [orderId]
+      );
+
+      // Gabungkan produk yang ID-nya sama
+      const productQuantities = new Map();
+
+      for (const item of items) {
+        const productId = Number(item.product_id);
+        const quantity = Number(item.quantity);
+
+        productQuantities.set(
+          productId,
+          (productQuantities.get(productId) || 0) + quantity
+        );
+      }
+
       let totalPrice = 0;
       const orderItems = [];
 
-      for (const item of items) {
+      // Kembalikan stok dari pesanan lama
+      for (const item of oldDetails) {
+        await query(
+          'UPDATE products SET stock = stock + ? WHERE id = ?',
+          [item.quantity, item.product_id]
+        );
+      }
+
+      // Periksa produk dan stok untuk pesanan baru
+      for (const [productId, quantity] of productQuantities) {
         const products = await query(
-          'SELECT id, price FROM products WHERE id = ?',
-          [Number(item.product_id)]
+          'SELECT id, price, stock FROM products WHERE id = ? FOR UPDATE',
+          [productId]
         );
 
         if (products.length === 0) {
@@ -718,28 +776,46 @@ app.put(
           throw error;
         }
 
-        const price = Number(products[0].price);
-        const quantity = Number(item.quantity);
+        const product = products[0];
+
+        if (Number(product.stock) < quantity) {
+          const error = new Error(
+            `Stok ${product.name || 'produk'} tidak mencukupi`
+          );
+          error.statusCode = 400;
+          throw error;
+        }
+
+        const price = Number(product.price);
 
         totalPrice += price * quantity;
 
         orderItems.push({
-          product_id: products[0].id,
+          product_id: product.id,
           quantity,
           price,
         });
+
+        // Kurangi stok sesuai pesanan baru
+        await query(
+          'UPDATE products SET stock = stock - ? WHERE id = ?',
+          [quantity, productId]
+        );
       }
 
+      // Perbarui total pesanan
       await query(
         'UPDATE orders SET total_price = ? WHERE id = ?',
         [totalPrice, orderId]
       );
 
+      // Hapus detail lama
       await query(
         'DELETE FROM order_details WHERE order_id = ?',
         [orderId]
       );
 
+      // Masukkan detail baru
       for (const item of orderItems) {
         await query(
           `INSERT INTO order_details
@@ -797,42 +873,78 @@ app.patch(
   authenticateToken,
   requireAdmin,
   async (req, res) => {
+    const orderId = Number(req.params.id);
+    const { status } = req.body;
+
+    const allowedStatus = [
+      'pending',
+      'processing',
+      'completed',
+      'cancelled',
+    ];
+
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID pesanan tidak valid',
+      });
+    }
+
+    if (!allowedStatus.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Status tidak valid',
+      });
+    }
+
+    let transactionStarted = false;
+
     try {
-      const orderId = Number(req.params.id);
-      const { status } = req.body;
-
-      const allowedStatus = [
-        'pending',
-        'processing',
-        'completed',
-        'cancelled',
-      ];
-
-      if (!Number.isInteger(orderId) || orderId <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'ID pesanan tidak valid',
+      await new Promise((resolve, reject) => {
+        db.beginTransaction(err => {
+          if (err) reject(err);
+          else {
+            transactionStarted = true;
+            resolve();
+          }
         });
+      });
+
+      // Ambil dan kunci pesanan
+      const orders = await query(
+        'SELECT id, status FROM orders WHERE id = ? FOR UPDATE',
+        [orderId]
+      );
+
+      if (orders.length === 0) {
+        const error = new Error('Pesanan tidak ditemukan');
+        error.statusCode = 404;
+        throw error;
       }
 
-      if (!allowedStatus.includes(status)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Status tidak valid',
-        });
+      // Pesanan completed terkunci permanen
+      if (orders[0].status === 'completed') {
+        const error = new Error(
+          'Pesanan yang sudah selesai tidak dapat diubah statusnya'
+        );
+        error.statusCode = 403;
+        throw error;
       }
 
-      const result = await query(
+      // Perbarui status
+      await query(
         'UPDATE orders SET status = ? WHERE id = ?',
         [status, orderId]
       );
 
-      if (result.affectedRows === 0) {
-        return res.status(404).json({
-          success: false,
-          message: 'Pesanan tidak ditemukan',
+      await new Promise((resolve, reject) => {
+        db.commit(err => {
+          if (err) reject(err);
+          else resolve();
         });
-      }
+      });
+
+      transactionStarted = false;
 
       return res.status(200).json({
         success: true,
@@ -843,11 +955,19 @@ app.patch(
         },
       });
     } catch (err) {
+      if (transactionStarted) {
+        await new Promise(resolve => {
+          db.rollback(() => resolve());
+        });
+      }
+
       console.error('Gagal mengubah status:', err);
 
-      return res.status(500).json({
+      return res.status(err.statusCode || 500).json({
         success: false,
-        message: 'Gagal mengubah status pesanan',
+        message: err.statusCode
+          ? err.message
+          : 'Gagal mengubah status pesanan',
       });
     }
   }
@@ -859,28 +979,16 @@ app.delete(
   authenticateToken,
   requireAdmin,
   async (req, res) => {
+    const orderId = Number(req.params.id);
+
+    if (!Number.isInteger(orderId) || orderId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID pesanan tidak valid',
+      });
+    }
+
     try {
-      const orderId = Number(req.params.id);
-
-      if (!Number.isInteger(orderId) || orderId <= 0) {
-        return res.status(400).json({
-          success: false,
-          message: 'ID pesanan tidak valid',
-        });
-      }
-
-      const orders = await query(
-        'SELECT id FROM orders WHERE id = ?',
-        [orderId]
-      );
-
-      if (orders.length === 0) {
-        return res.status(404).json({
-          success: false,
-          message: 'Pesanan tidak ditemukan',
-        });
-      }
-
       await new Promise((resolve, reject) => {
         db.beginTransaction(err => {
           if (err) reject(err);
@@ -889,11 +997,52 @@ app.delete(
       });
 
       try {
+        // Ambil dan kunci pesanan selama transaksi
+        const orders = await query(
+          'SELECT id, status FROM orders WHERE id = ? FOR UPDATE',
+          [orderId]
+        );
+
+        if (orders.length === 0) {
+          await new Promise(resolve => db.rollback(() => resolve()));
+
+          return res.status(404).json({
+            success: false,
+            message: 'Pesanan tidak ditemukan',
+          });
+        }
+
+        // Pesanan selesai tidak boleh dihapus
+        if (orders[0].status === 'completed') {
+          await new Promise(resolve => db.rollback(() => resolve()));
+
+          return res.status(403).json({
+            success: false,
+            message: 'Pesanan yang sudah selesai tidak dapat dihapus',
+          });
+        }
+
+        // Ambil detail pesanan untuk mengembalikan stok
+        const details = await query(
+          'SELECT product_id, quantity FROM order_details WHERE order_id = ?',
+          [orderId]
+        );
+
+        // Kembalikan stok setiap produk
+        for (const item of details) {
+          await query(
+            'UPDATE products SET stock = stock + ? WHERE id = ?',
+            [item.quantity, item.product_id]
+          );
+        }
+
+        // Hapus detail pesanan
         await query(
           'DELETE FROM order_details WHERE order_id = ?',
           [orderId]
         );
 
+        // Hapus pesanan
         await query(
           'DELETE FROM orders WHERE id = ?',
           [orderId]
@@ -905,6 +1054,14 @@ app.delete(
             else resolve();
           });
         });
+
+        return res.status(200).json({
+          success: true,
+          message: 'Pesanan berhasil dihapus dan stok produk dikembalikan',
+          data: {
+            order_id: orderId,
+          },
+        });
       } catch (err) {
         await new Promise(resolve => {
           db.rollback(() => resolve());
@@ -912,14 +1069,6 @@ app.delete(
 
         throw err;
       }
-
-      return res.status(200).json({
-        success: true,
-        message: 'Pesanan berhasil dihapus',
-        data: {
-          order_id: orderId,
-        },
-      });
     } catch (err) {
       console.error('Gagal menghapus pesanan:', err);
 
