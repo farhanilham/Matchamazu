@@ -362,7 +362,9 @@ app.get(
           users.name AS cashier_name,
           orders.total_price,
           orders.status,
-          orders.created_at
+          orders.created_at,
+          orders.tingkat,
+          orders.metode_pembayaran
         FROM orders
         JOIN users ON orders.user_id = users.id
       `;
@@ -417,6 +419,9 @@ app.get(
           orders.total_price,
           orders.status,
           orders.created_at,
+          orders.tingkat,
+          orders.metode_pembayaran,
+          order_details.tambahan,
           order_details.id AS detail_id,
           order_details.product_id,
           products.name AS product_name,
@@ -454,9 +459,12 @@ app.get(
         total_price: results[0].total_price,
         status: results[0].status,
         created_at: results[0].created_at,
+        tingkat: results[0].tingkat,
+        metode_pembayaran: results[0].metode_pembayaran,
         items: results
           .filter(item => item.detail_id !== null)
           .map(item => ({
+            tambahan: item.tambahan,
             detail_id: item.detail_id,
             product_id: item.product_id,
             product_name: item.product_name,
@@ -487,13 +495,61 @@ app.post(
   '/api/orders',
   authenticateToken,
   async (req, res) => {
-    const { items } = req.body;
+    const {
+      items,
+      tingkat = null,
+      metode_pembayaran = null,
+    } = req.body;
+
     let transactionStarted = false;
+
+    const daftarTingkat = [
+      'Ceremonial Grade',
+      'Premium Grade',
+    ];
+
+    const daftarPembayaran = ['Cash', 'Qris'];
+
+    const daftarTambahan = [
+      'Cold Wisk',
+      'Extra Matcha 10K',
+      'Extra Matcha 5K',
+      'Oatside',
+      'Tidak Ada',
+    ];
+
+    const hargaTambahan = {
+      'Cold Wisk': 3000,
+      'Extra Matcha 10K': 10000,
+      'Extra Matcha 5K': 5000,
+      'Oatside': 5000,
+      'Tidak Ada': 0,
+    };
 
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
         success: false,
         message: 'Daftar produk wajib diisi',
+      });
+    }
+
+    if (
+      tingkat !== null &&
+      !daftarTingkat.includes(tingkat)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Tingkat matcha tidak valid',
+      });
+    }
+
+    if (
+      metode_pembayaran !== null &&
+      !daftarPembayaran.includes(metode_pembayaran)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Metode pembayaran tidak valid',
       });
     }
 
@@ -509,6 +565,15 @@ app.post(
           message: 'Product ID dan quantity tidak valid',
         });
       }
+
+      const tambahan = item.tambahan ?? 'Tidak Ada';
+
+      if (!daftarTambahan.includes(tambahan)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Tambahan produk tidak valid',
+        });
+      }
     }
 
     try {
@@ -522,7 +587,6 @@ app.post(
         });
       });
 
-      // Pastikan akun kasir masih tersedia
       const users = await query(
         'SELECT id FROM users WHERE id = ?',
         [req.user.id]
@@ -537,10 +601,9 @@ app.post(
       let totalPrice = 0;
       const orderItems = [];
 
-      // Ambil harga dari database, bukan dari frontend
       for (const item of items) {
         const products = await query(
-          'SELECT id, price, stock FROM products WHERE id = ?',
+          'SELECT id, name, price, stock FROM products WHERE id = ? FOR UPDATE',
           [Number(item.product_id)]
         );
 
@@ -563,38 +626,47 @@ app.post(
           throw error;
         }
 
-        const price = Number(product.price);
+        const tambahan = item.tambahan ?? 'Tidak Ada';
+        const hargaProduk = Number(product.price);
+        const biayaTambahan = hargaTambahan[tambahan];
+        const price = hargaProduk + biayaTambahan;
 
         totalPrice += price * quantity;
 
         orderItems.push({
           product_id: product.id,
+          nama_produk: product.name,
           quantity,
           price,
+          tambahan,
         });
       }
 
-      // Simpan pesanan utama
       const orderResult = await query(
         `INSERT INTO orders
-          (user_id, total_price, status)
-         VALUES (?, ?, 'pending')`,
-        [req.user.id, totalPrice]
+          (user_id, total_price, status, tingkat, metode_pembayaran)
+         VALUES (?, ?, 'pending', ?, ?)`,
+        [
+          req.user.id,
+          totalPrice,
+          tingkat,
+          metode_pembayaran,
+        ]
       );
 
       const orderId = orderResult.insertId;
 
-      // Simpan detail pesanan dan kurangi stok
       for (const item of orderItems) {
         await query(
           `INSERT INTO order_details
-            (order_id, product_id, quantity, price)
-           VALUES (?, ?, ?, ?)`,
+            (order_id, product_id, quantity, price, tambahan)
+           VALUES (?, ?, ?, ?, ?)`,
           [
             orderId,
             item.product_id,
             item.quantity,
             item.price,
+            item.tambahan,
           ]
         );
 
@@ -613,6 +685,41 @@ app.post(
 
       transactionStarted = false;
 
+      let prediksiML = null;
+      let pesanPrediksi = null;
+
+      try {
+        const responseML = await fetch(
+         `${process.env.ML_API_URL}/predict`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              items: orderItems.map(item => ({
+                nama_produk: item.nama_produk,
+                tingkat,
+                jumlah: item.quantity,
+                tambahan: item.tambahan,
+              })),
+              waktu_pesanan: new Date().toISOString(),
+              metode_pembayaran,
+            }),
+         }
+       );
+
+       if (!responseML.ok) {
+         throw new Error(`ML API error: ${responseML.status}`);
+       }
+
+       const hasilML = await responseML.json();
+       prediksiML = hasilML.prediksi_total_transaksi;
+      } catch (error) {
+        console.error('Prediksi ML gagal:', error.message);
+        pesanPrediksi = 'Prediksi belum tersedia';
+      }
+
       return res.status(201).json({
         success: true,
         message: 'Pesanan berhasil dibuat',
@@ -621,6 +728,10 @@ app.post(
           user_id: req.user.id,
           total_price: totalPrice,
           status: 'pending',
+          tingkat,
+          metode_pembayaran,
+          prediksi_total_transaksi: prediksiML,
+          pesan_prediksi: pesanPrediksi,
           items: orderItems,
         },
       });
@@ -649,7 +760,11 @@ app.put(
   authenticateToken,
   async (req, res) => {
     const orderId = Number(req.params.id);
-    const { items } = req.body;
+    const {
+     items,
+     tingkat,
+     metode_pembayaran,
+    } = req.body;
     let transactionStarted = false;
 
     if (!Number.isInteger(orderId) || orderId <= 0) {
@@ -679,6 +794,22 @@ app.put(
         });
       }
     }
+
+      if (
+       !['Ceremonial Grade', 'Premium Grade'].includes(tingkat)
+      ) {
+       return res.status(400).json({
+          success: false,
+          message: 'Tingkat matcha tidak valid',
+        });
+      }
+
+      if (!['Cash', 'Qris'].includes(metode_pembayaran)) {
+        return res.status(400).json({
+         success: false,
+         message: 'Metode pembayaran tidak valid',
+       });
+      }
 
     try {
       await new Promise((resolve, reject) => {
@@ -739,23 +870,26 @@ app.put(
         [orderId]
       );
 
-      // Gabungkan produk yang ID-nya sama
-      const productQuantities = new Map();
+      const daftarTambahan = [
+        'Cold Wisk',
+        'Extra Matcha 10K',
+        'Extra Matcha 5K',
+        'Oatside',
+       'Tidak Ada',
+      ];
 
-      for (const item of items) {
-        const productId = Number(item.product_id);
-        const quantity = Number(item.quantity);
-
-        productQuantities.set(
-          productId,
-          (productQuantities.get(productId) || 0) + quantity
-        );
-      }
+      const hargaTambahan = {
+        'Cold Wisk': 3000,
+        'Extra Matcha 10K': 10000,
+        'Extra Matcha 5K': 5000,
+        'Oatside': 5000,
+        'Tidak Ada': 0,
+      };
 
       let totalPrice = 0;
       const orderItems = [];
 
-      // Kembalikan stok dari pesanan lama
+      // Kembalikan stok pesanan lama
       for (const item of oldDetails) {
         await query(
           'UPDATE products SET stock = stock + ? WHERE id = ?',
@@ -763,10 +897,20 @@ app.put(
         );
       }
 
-      // Periksa produk dan stok untuk pesanan baru
-      for (const [productId, quantity] of productQuantities) {
+      // Proses setiap baris produk secara terpisah
+      for (const item of items) {
+        const productId = Number(item.product_id);
+        const quantity = Number(item.quantity);
+        const tambahan = item.tambahan ?? 'Tidak Ada';
+
+        if (!daftarTambahan.includes(tambahan)) {
+          const error = new Error('Jenis tambahan tidak valid');
+          error.statusCode = 400;
+          throw error;
+        }
+
         const products = await query(
-          'SELECT id, price, stock FROM products WHERE id = ? FOR UPDATE',
+          'SELECT id, name, price, stock FROM products WHERE id = ? FOR UPDATE',
           [productId]
         );
 
@@ -780,13 +924,13 @@ app.put(
 
         if (Number(product.stock) < quantity) {
           const error = new Error(
-            `Stok ${product.name || 'produk'} tidak mencukupi`
-          );
+            `Stok ${product.name} tidak mencukupi`
+         );
           error.statusCode = 400;
           throw error;
         }
 
-        const price = Number(product.price);
+        const price = Number(product.price) + hargaTambahan[tambahan];
 
         totalPrice += price * quantity;
 
@@ -794,9 +938,9 @@ app.put(
           product_id: product.id,
           quantity,
           price,
+          tambahan,
         });
 
-        // Kurangi stok sesuai pesanan baru
         await query(
           'UPDATE products SET stock = stock - ? WHERE id = ?',
           [quantity, productId]
@@ -805,8 +949,10 @@ app.put(
 
       // Perbarui total pesanan
       await query(
-        'UPDATE orders SET total_price = ? WHERE id = ?',
-        [totalPrice, orderId]
+        `UPDATE orders
+         SET total_price = ?, tingkat = ?, metode_pembayaran = ?
+         WHERE id = ?`,
+        [totalPrice, tingkat, metode_pembayaran, orderId]
       );
 
       // Hapus detail lama
@@ -819,13 +965,14 @@ app.put(
       for (const item of orderItems) {
         await query(
           `INSERT INTO order_details
-            (order_id, product_id, quantity, price)
-           VALUES (?, ?, ?, ?)`,
+            (order_id, product_id, quantity, price, tambahan)
+           VALUES (?, ?, ?, ?, ?)`,
           [
             orderId,
             item.product_id,
             item.quantity,
             item.price,
+            item.tambahan,
           ]
         );
       }
@@ -845,6 +992,8 @@ app.put(
         data: {
           order_id: orderId,
           total_price: totalPrice,
+          tingkat,
+          metode_pembayaran,
           items: orderItems,
         },
       });
