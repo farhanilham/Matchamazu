@@ -148,6 +148,48 @@ router.post('/login', async (req, res) => {
 });
 
 // ======================================
+// PENDAFTARAN MANDIRI KASIR (PUBLIK)
+// POST /api/auth/register-cashier
+// Role selalu dipaksa menjadi cashier dari backend.
+// ======================================
+
+router.post('/register-cashier', async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !email || !password || !name.trim() || !email.trim()) {
+      return res.status(400).json({ success: false, message: 'Nama, email, dan password wajib diisi' });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({ success: false, message: 'Password minimal 8 karakter' });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingUsers = await query('SELECT id FROM users WHERE email = ?', [normalizedEmail]);
+
+    if (existingUsers.length > 0) {
+      return res.status(409).json({ success: false, message: 'Email sudah terdaftar' });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 12);
+    const result = await query(
+      `INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, 'cashier')`,
+      [name.trim(), normalizedEmail, hashedPassword]
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: 'Akun Kasir berhasil dibuat. Silakan login.',
+      data: { id: result.insertId, name: name.trim(), email: normalizedEmail, role: 'cashier' },
+    });
+  } catch (error) {
+    console.error('Pendaftaran mandiri Kasir gagal:', error);
+    return res.status(500).json({ success: false, message: 'Terjadi kesalahan saat mendaftar' });
+  }
+});
+
+// ======================================
 // REGISTRASI KASIR OLEH ADMIN
 // POST /api/auth/register
 // ======================================

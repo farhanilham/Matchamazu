@@ -7,28 +7,53 @@ function formatRupiah(number) {
   return 'Rp ' + Number(number || 0).toLocaleString('id-ID');
 }
 
+function getImageUrl(image) {
+  if (!image) return '';
+  if (/^https?:\/\//i.test(image)) return image;
+  return `http://localhost:3000${image.startsWith('/') ? '' : '/'}${image}`;
+}
+
 function getProductCategory(name = '') {
-  const value = name.toLowerCase();
-  if (/roll|fries|kentang|takoyaki|cookies|cake|snack|roti|makanan/.test(value)) return 'Makanan';
-  if (/paket|combo|bundle|set/.test(value)) return 'Paket';
-  if (/snack|chips|keripik/.test(value)) return 'Snack';
-  return 'Minuman';
+  return 'Matcha';
 }
 
 function App() {
+  const productInputStyle = {
+  display: 'block',
+  width: '100%',
+  padding: '11px',
+  margin: '8px 0 16px',
+  border: '1px solid #dfe5d5',
+  borderRadius: '8px',
+  boxSizing: 'border-box',
+  fontSize: '14px',
+};
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem('user');
     return savedUser ? JSON.parse(savedUser) : null;
   });
 
   const [menus, setMenus] = useState([]);
+  const [showProductForm, setShowProductForm] = useState(false);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [editingProductId, setEditingProductId] = useState(null);
+  const [deleteProductTarget, setDeleteProductTarget] = useState(null);
+
+const [productForm, setProductForm] = useState({
+  name: '',
+  description: '',
+  price: '',
+  stock: '',
+  image: null,
+});
   const [cart, setCart] = useState([]);
+  const [paymentMethod, setPaymentMethod] = useState('Cash');
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState('kasir');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [activeCategory, setActiveCategory] = useState('Semua');
-  const [discountEnabled, setDiscountEnabled] = useState(false);
   const [aiQuestion, setAiQuestion] = useState('');
   const [aiMessages, setAiMessages] = useState([
     { role: 'assistant', text: 'Halo! Aku Matcha AI. Kamu bisa bertanya tentang penjualan, produk terlaris, dan performa toko. Untuk saat ini, jawaban masih berupa demo frontend.' }
@@ -38,12 +63,21 @@ function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
+  const [registerName, setRegisterName] = useState('');
+  const [registerEmail, setRegisterEmail] = useState('');
+  const [registerPassword, setRegisterPassword] = useState('');
+  const [showRegisterPassword, setShowRegisterPassword] = useState(false);
+  const [registerLoading, setRegisterLoading] = useState(false);
 
   const [cashierName, setCashierName] = useState('');
   const [cashierEmail, setCashierEmail] = useState('');
   const [cashierPassword, setCashierPassword] = useState('');
 
   const [orders, setOrders] = useState([]);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+const [detailLoading, setDetailLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
 
@@ -106,6 +140,87 @@ function App() {
     }
   }
 
+  // Tambah dan edit produk melalui API backend
+  async function handleAddProduct(event) {
+    event.preventDefault();
+
+    try {
+      setSavingProduct(true);
+      setMessage('');
+
+      const formData = new FormData();
+      formData.append('name', productForm.name.trim());
+      formData.append('description', productForm.description || '');
+      formData.append('price', String(productForm.price));
+      formData.append('stock', String(productForm.stock));
+      if (productForm.image) formData.append('image', productForm.image);
+
+      const response = editingProductId
+        ? await api.put(`/products/${editingProductId}`, formData)
+        : await api.post('/products', formData);
+
+      setMessage(response.data.message || (editingProductId
+        ? 'Produk berhasil diperbarui.'
+        : 'Produk berhasil ditambahkan.'));
+
+      resetProductForm();
+      await fetchProducts();
+    } catch (error) {
+      console.error('Gagal menyimpan produk:', error);
+      setMessage(error.response?.data?.message || 'Gagal menyimpan produk.');
+    } finally {
+      setSavingProduct(false);
+    }
+  }
+
+  function resetProductForm() {
+    setProductForm({ name: '', description: '', price: '', stock: '', image: null });
+    setEditingProductId(null);
+    setShowProductForm(false);
+  }
+
+  function handleEditProduct(product) {
+    setProductForm({
+      name: product.name || '',
+      description: product.desc || '',
+      price: String(product.price ?? ''),
+      stock: String(product.stock ?? 0),
+      image: null,
+    });
+    setEditingProductId(product.id);
+    setShowProductForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  async function handleDeleteProduct() {
+    if (!deleteProductTarget) return;
+    const product = deleteProductTarget;
+
+    try {
+      setLoading(true);
+      setMessage('');
+      let response;
+      try {
+        response = await api.delete(`/products/${product.id}`);
+      } catch (deleteError) {
+        if (deleteError.response?.status !== 409) throw deleteError;
+        response = await api.patch(`/products/${product.id}/archive`);
+      }
+
+      setMessage(response.data.message || 'Produk berhasil dihapus dari daftar produk.');
+      setCart(current => current.filter(item => item.id !== product.id));
+      setDeleteProductTarget(null);
+      await fetchProducts();
+    } catch (error) {
+      console.error('Gagal menghapus produk:', error);
+      setMessage(error.response?.data?.message || 'Gagal menghapus produk.');
+      setDeleteProductTarget(null);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+
   // Login Admin dan Kasir
   async function handleLogin(event) {
     event.preventDefault();
@@ -135,6 +250,31 @@ function App() {
       );
     } finally {
       setLoginLoading(false);
+    }
+  }
+
+  // Pendaftaran mandiri hanya membuat akun Kasir. Admin dibuat oleh Admin utama.
+  async function handlePublicRegister(event) {
+    event.preventDefault();
+    try {
+      setRegisterLoading(true);
+      setMessage('');
+      const response = await api.post('/auth/register-cashier', {
+        name: registerName.trim(),
+        email: registerEmail.trim(),
+        password: registerPassword,
+      });
+      setEmail('');
+      setPassword('');
+      setRegisterName('');
+      setRegisterEmail('');
+      setRegisterPassword('');
+      setShowRegister(false);
+      setMessage(response.data.message || 'Akun Kasir berhasil dibuat. Silakan login.');
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Pendaftaran gagal. Silakan coba kembali.');
+    } finally {
+      setRegisterLoading(false);
     }
   }
 
@@ -207,10 +347,6 @@ function App() {
     0
   );
 
-  const filteredMenus = menus.filter(menu =>
-    menu.name.toLowerCase().includes(search.toLowerCase())
-  );
-
   const analyticsOrders = orders || [];
   const analyticsRevenue = analyticsOrders.reduce((sum, order) =>
     sum + Number(order.total_price ?? order.total_amount ?? order.total ?? 0), 0);
@@ -246,12 +382,6 @@ function App() {
       return;
     }
 
-    const confirmed = window.confirm(
-      `Total pembayaran ${formatRupiah(total)}. Lanjutkan transaksi?`
-    );
-
-    if (!confirmed) return;
-
     try {
       setLoading(true);
 
@@ -260,24 +390,20 @@ function App() {
           product_id: item.id,
           quantity: item.qty,
         })),
+        metode_pembayaran: paymentMethod,
       });
 
-      alert(
-        response.data.message ||
-        'Transaksi berhasil disimpan!'
-      );
+      setMessage(response.data.message || 'Transaksi berhasil disimpan!');
 
       setCart([]);
+      setPaymentMethod('Cash');
       await fetchProducts();
 
-      if (activeTab === 'orders') {
-        await fetchOrders();
-      }
+      // Setelah checkout berhasil, langsung buka riwayat transaksi.
+      setActiveTab('orders');
+      await fetchOrders();
     } catch (error) {
-      alert(
-        error.response?.data?.message ||
-        'Transaksi gagal. Silakan coba kembali.'
-      );
+      setMessage(error.response?.data?.message || 'Transaksi gagal. Silakan coba kembali.');
     } finally {
       setLoading(false);
     }
@@ -299,6 +425,54 @@ function App() {
       setLoading(false);
     }
   }
+
+  // Mengubah status transaksi melalui backend.
+  async function handleUpdateOrderStatus(orderId, status) {
+    try {
+      setLoading(true);
+      setMessage('');
+
+      const response = await api.patch(`/orders/${orderId}/status`, { status });
+
+      setMessage(
+        response.data.message ||
+        (status === 'completed'
+          ? 'Transaksi berhasil diselesaikan.'
+          : 'Transaksi berhasil dibatalkan. Stok produk telah dikembalikan.')
+      );
+
+      setSelectedOrder(null);
+      await fetchOrders();
+
+      if (status === 'cancelled') {
+        await fetchProducts();
+      }
+    } catch (error) {
+      setMessage(
+        error.response?.data?.message ||
+        'Gagal memperbarui status transaksi.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Mengambil detail pesanan
+async function handleViewOrder(orderId) {
+  try {
+    setDetailLoading(true);
+
+    const response = await api.get(`/orders/${orderId}`);
+    setSelectedOrder(response.data.data);
+  } catch (error) {
+    alert(
+      error.response?.data?.message ||
+      'Gagal mengambil detail pesanan.'
+    );
+  } finally {
+    setDetailLoading(false);
+  }
+}
 
   // Membuat akun Kasir oleh Admin
   async function handleCreateCashier(event) {
@@ -332,123 +506,67 @@ function App() {
     }
   }
 
-  // Tampilan Login
+  // Tampilan Login dan Pendaftaran
   if (!user) {
+    const fieldStyle = {
+      width: '100%', padding: '13px', border: '1px solid #ddd',
+      borderRadius: '9px', boxSizing: 'border-box', fontSize: '15px',
+      background: '#fff', color: '#263322',
+    };
+    const labelStyle = { display: 'block', marginBottom: '8px', color: '#405735', fontWeight: 500 };
     return (
-      <div
-        style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: '#f4f5ed',
-          padding: '20px',
-        }}
-      >
-        <div
-          style={{
-            width: '100%',
-            maxWidth: '420px',
-            background: '#fff',
-            padding: '36px',
-            borderRadius: '20px',
-            boxShadow: '0 8px 35px rgba(0,0,0,0.08)',
-          }}
-        >
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f4f5ed', padding: '20px' }}>
+        <div style={{ width: '100%', maxWidth: '440px', background: '#fff', padding: '36px', borderRadius: '20px', boxShadow: '0 8px 35px rgba(0,0,0,0.08)' }}>
           <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-            <h1 style={{ color: '#526b2d', marginBottom: '6px' }}>
-              Matchamazu
-            </h1>
-            <p style={{ color: '#777' }}>抹茶 Kasir</p>
-            <h2 style={{ marginTop: '28px' }}>Selamat Datang!</h2>
-            <p style={{ color: '#777' }}>
-              Silakan login untuk melanjutkan.
-            </p>
+            <h1 style={{ color: '#526b2d', margin: 0, fontSize: '42px', letterSpacing: '-1.5px' }}>Matchamazu</h1>
+            <p style={{ color: '#777', margin: '-3px 0 26px' }}>Matcha Cafe</p>
+            <h2 style={{ margin: '0 0 8px' }}>{showRegister ? 'Buat Akun Baru' : 'Selamat Datang!'}</h2>
+            <p style={{ color: '#777', margin: 0 }}>{showRegister ? 'Daftarkan akun Kasir Matchamazu.' : 'Silakan login untuk melanjutkan.'}</p>
           </div>
 
-          {message && (
-            <div
-              style={{
-                background: '#fff0f0',
-                color: '#b42318',
-                padding: '12px',
-                borderRadius: '8px',
-                marginBottom: '16px',
-              }}
-            >
-              {message}
-            </div>
+          {message && <div style={{ background: '#fff0f0', color: '#b42318', padding: '12px', borderRadius: '8px', marginBottom: '16px', fontSize: '14px' }}>{message}</div>}
+
+          {showRegister ? (
+            <form onSubmit={handlePublicRegister}>
+              <label style={labelStyle}>Nama Lengkap</label>
+              <input type="text" value={registerName} onChange={e => setRegisterName(e.target.value)} placeholder="Masukkan nama lengkap" autoComplete="name" required style={{ ...fieldStyle, marginBottom: '18px' }} />
+
+              <label style={labelStyle}>Email</label>
+              <input type="email" name="new-account-email" value={registerEmail} onChange={e => setRegisterEmail(e.target.value)} placeholder="Masukkan email" autoComplete="off" required style={{ ...fieldStyle, marginBottom: '18px' }} />
+
+              <label style={labelStyle}>Password</label>
+              <div style={{ position: 'relative', marginBottom: '12px' }}>
+                <input type={showRegisterPassword ? 'text' : 'password'} value={registerPassword} onChange={e => setRegisterPassword(e.target.value)} placeholder="Minimal 8 karakter" autoComplete="new-password" minLength={8} required style={{ ...fieldStyle, paddingRight: '48px' }} />
+                <button type="button" onClick={() => setShowRegisterPassword(v => !v)} aria-label={showRegisterPassword ? 'Sembunyikan password' : 'Lihat password'} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', border: 0, background: 'transparent', color: '#68765a', cursor: 'pointer', fontSize: '18px' }}>{showRegisterPassword ? '◉' : '◎'}</button>
+              </div>
+
+              <label style={{ ...labelStyle, marginTop: '16px' }}>Daftar sebagai</label>
+              <div style={{ border: '1px solid #dfe5d5', borderRadius: '10px', padding: '13px', background: '#f7f9f3', marginBottom: '10px' }}>
+                <strong style={{ color: '#526b2d' }}>Kasir</strong>
+                <p style={{ margin: '4px 0 0', color: '#777', fontSize: '13px' }}>Akun pendaftaran mandiri memiliki akses Kasir.</p>
+              </div>
+              <p style={{ color: '#777', fontSize: '12px', lineHeight: 1.5, margin: '0 0 18px' }}>Akun Admin hanya dapat dibuat oleh Admin utama agar pengelolaan toko tetap aman.</p>
+
+              <button type="submit" disabled={registerLoading} style={{ width: '100%', padding: '14px', background: '#718d3e', color: '#fff', border: 0, borderRadius: '9px', fontWeight: 'bold', cursor: registerLoading ? 'wait' : 'pointer' }}>{registerLoading ? 'Membuat akun...' : 'Daftar Sekarang'}</button>
+              <p style={{ textAlign: 'center', color: '#777', fontSize: '14px', margin: '18px 0 0' }}>Sudah punya akun? <button type="button" onClick={() => { setShowRegister(false); setMessage(''); }} style={{ border: 0, background: 'none', color: '#526b2d', fontWeight: 700, cursor: 'pointer' }}>Login</button></p>
+            </form>
+          ) : (
+            <form onSubmit={handleLogin} autoComplete="off">
+              <label style={labelStyle}>Email</label>
+              <input type="email" name="matchamazu-login-email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Masukkan email" autoComplete="off" required style={{ ...fieldStyle, marginBottom: '18px' }} />
+
+              <label style={labelStyle}>Password</label>
+              <div style={{ position: 'relative', marginBottom: '22px' }}>
+                <input type={showPassword ? 'text' : 'password'} name="matchamazu-login-password" value={password} onChange={event => setPassword(event.target.value)} placeholder="Masukkan password" autoComplete="new-password" required style={{ ...fieldStyle, paddingRight: '48px' }} />
+                <button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'} style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', border: 0, background: 'transparent', color: '#68765a', cursor: 'pointer', fontSize: '18px' }}>{showPassword ? '◉' : '◎'}</button>
+              </div>
+
+              <button type="submit" disabled={loginLoading} style={{ width: '100%', padding: '14px', background: '#718d3e', color: '#fff', border: 'none', borderRadius: '9px', fontWeight: 'bold', cursor: 'pointer' }}>{loginLoading ? 'Memproses...' : 'Login'}</button>
+              <p style={{ textAlign: 'center', color: '#777', fontSize: '14px', margin: '18px 0 0' }}>Belum punya akun? <button type="button" onClick={() => { setShowRegister(true); setMessage(''); }} style={{ border: 0, background: 'none', color: '#526b2d', fontWeight: 700, cursor: 'pointer' }}>Daftar di sini</button></p>
+            </form>
           )}
 
-          <form onSubmit={handleLogin}>
-            <label style={{ display: 'block', marginBottom: '8px' }}>
-              Email
-            </label>
-
-            <input
-              type="email"
-              value={email}
-              onChange={event => setEmail(event.target.value)}
-              placeholder="Masukkan email"
-              required
-              style={{
-                width: '100%',
-                padding: '13px',
-                border: '1px solid #ddd',
-                borderRadius: '9px',
-                marginBottom: '18px',
-                boxSizing: 'border-box',
-              }}
-            />
-
-            <label style={{ display: 'block', marginBottom: '8px' }}>
-              Password
-            </label>
-
-            <input
-              type="password"
-              value={password}
-              onChange={event => setPassword(event.target.value)}
-              placeholder="Masukkan password"
-              required
-              style={{
-                width: '100%',
-                padding: '13px',
-                border: '1px solid #ddd',
-                borderRadius: '9px',
-                marginBottom: '22px',
-                boxSizing: 'border-box',
-              }}
-            />
-
-            <button
-              type="submit"
-              disabled={loginLoading}
-              style={{
-                width: '100%',
-                padding: '14px',
-                background: '#718d3e',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '9px',
-                fontWeight: 'bold',
-                cursor: 'pointer',
-              }}
-            >
-              {loginLoading ? 'Memproses...' : 'Login'}
-            </button>
-          </form>
-
-          <p
-            style={{
-              textAlign: 'center',
-              fontSize: '12px',
-              color: '#999',
-              marginTop: '22px',
-            }}
-          >
-            Matchamazu Point of Sale
-          </p>
+          <p style={{ textAlign: 'center', fontSize: '12px', color: '#999', marginTop: '22px', marginBottom: 0 }}>Matchamazu Point of Sale</p>
         </div>
       </div>
     );
@@ -460,53 +578,46 @@ function App() {
       <button className="mobile-sidebar-backdrop" aria-label="Tutup menu" onClick={() => setMobileMenuOpen(false)} />
       <aside className="sidebar">
         <div className="brand sidebar-brand">
-          <div className="brand-mark">🍵</div>
+          
           <div>
             <h1>Matchamazu</h1>
-            <span>抹茶 Cafe</span>
+            <span>Matcha Cafe</span>
           </div>
         </div>
 
         <nav className="sidebar-nav" aria-label="Menu utama">
           <button className={activeTab === 'kasir' ? 'active' : ''} onClick={() => { setActiveTab('kasir'); setMobileMenuOpen(false); }}>
-            <span className="nav-icon">🛒</span> Kasir (POS)
+            Kasir
           </button>
           <button className={activeTab === 'orders' ? 'active' : ''} onClick={() => { setActiveTab('orders'); setMobileMenuOpen(false); fetchOrders(); }}>
-            <span className="nav-icon">◷</span> Riwayat Transaksi
+            Riwayat Transaksi
           </button>
           <button className={activeTab === 'products' ? 'active' : ''} onClick={() => { setActiveTab('products'); setMobileMenuOpen(false); }}>
-            <span className="nav-icon">▣</span> Produk
-          </button>
-          <button className={activeTab === 'stock' ? 'active' : ''} onClick={() => { setActiveTab('stock'); setMobileMenuOpen(false); }}>
-            <span className="nav-icon">▤</span> Stok Bahan
+            Produk
           </button>
           <button className={activeTab === 'reports' ? 'active' : ''} onClick={() => { setActiveTab('reports'); setMobileMenuOpen(false); fetchOrders(); }}>
-            <span className="nav-icon">▥</span> Analitik Penjualan
+            Analitik Penjualan
           </button>
           <button className={activeTab === 'ai' ? 'active' : ''} onClick={() => { setActiveTab('ai'); setMobileMenuOpen(false); }}>
-            <span className="nav-icon">✦</span> Tanya AI
-          </button>
-          <button className={activeTab === 'settings' ? 'active' : ''} onClick={() => { setActiveTab('settings'); setMobileMenuOpen(false); }}>
-            <span className="nav-icon">⚙</span> Pengaturan
+            Tanya AI
           </button>
         </nav>
 
-        <button className="logout-button" onClick={() => { setMobileMenuOpen(false); handleLogout(); }}>
-          <span className="nav-icon">↪</span> Keluar
+        <button className="logout-button" onClick={() => { setMobileMenuOpen(false); setShowLogoutConfirm(true); }}>
+          Keluar
         </button>
       </aside>
 
       <div className="main-area">
         <header className="topbar">
-          <button type="button" className="mobile-menu-button" onClick={() => setMobileMenuOpen(true)} aria-label="Buka menu">☰</button>
+          <button type="button" className="mobile-menu-button" onClick={() => setMobileMenuOpen(true)} aria-label="Buka menu">Menu</button>
           <div className="topbar-title">
-            <h2>{activeTab === 'kasir' ? 'Kasir (POS)' : activeTab === 'orders' ? 'Riwayat Transaksi' : activeTab === 'products' ? 'Produk' : activeTab === 'stock' ? 'Stok Bahan' : activeTab === 'reports' ? 'Analitik Penjualan' : activeTab === 'ai' ? 'Tanya AI' : 'Pengaturan'}</h2>
             <p>Selamat datang, {user.name}</p>
           </div>
           <div className="topbar-right">
-            <span className="topbar-chip">▣ {new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
-            <span className="topbar-chip">◷ {new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
-            <span className="user-chip"><span className="user-avatar">♙</span>{user.role === 'admin' ? 'Admin' : 'Kasir'}</span>
+            <span className="topbar-chip">{new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <span className="topbar-chip">{new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
+            <span className="user-chip">{user.role === 'admin' ? 'Admin' : 'Kasir'}</span>
           </div>
         </header>
       <main className="container">
@@ -519,12 +630,13 @@ function App() {
           </p>
         </div>
 
-        {message && (
+        {activeTab === 'orders' && message && (
           <div
             style={{
               padding: '12px',
               marginBottom: '18px',
               background: '#edf4e5',
+              color: '#405735',
               borderRadius: '8px',
             }}
           >
@@ -561,7 +673,6 @@ function App() {
               <div className="category-tabs">
                 {[
                   { name: 'Semua', icon: '' },
-                  
                 ].map(category => (
                   <button
                     type="button"
@@ -592,10 +703,8 @@ function App() {
                       >
                         <div className="menu-image" style={{ backgroundColor: menu.color }}>
                           {menu.image ? (
-                            <img src={menu.image} alt={menu.name} />
-                          ) : (
-                            <span>🍵</span>
-                          )}
+                            <img src={getImageUrl(menu.image)} alt={menu.name} />
+                          ) : null}
                         </div>
                         <div className="menu-info">
                           <h3>{menu.name}</h3>
@@ -633,13 +742,13 @@ function App() {
                   onClick={() => setCart([])}
                   disabled={cart.length === 0}
                 >
-                  ♜ Hapus Semua
+                  Hapus Semua
                 </button>
               </div>
 
               {cart.length === 0 ? (
                 <div className="empty-cart">
-                  <span>🛍️</span>
+                  
                   <p>Keranjang masih kosong.</p>
                   <small>Pilih produk untuk memulai pesanan.</small>
                 </div>
@@ -648,7 +757,7 @@ function App() {
                   {cart.map(item => (
                     <div className="cart-item" key={item.id}>
                       <div className="cart-item-thumb">
-                        {item.image ? <img src={item.image} alt="" /> : <span>🍵</span>}
+                        {item.image ? <img src={getImageUrl(item.image)} alt="" /> : null}
                       </div>
                       <div className="cart-item-details">
                         <h4>{item.name}</h4>
@@ -672,29 +781,52 @@ function App() {
                 </div>
               )}
 
+              <div style={{ margin: '12px 0', padding: '10px 12px', border: '1px solid #e2e8d9', borderRadius: '10px', background: '#fff' }}>
+                <strong style={{ display: 'block', marginBottom: '8px', color: '#405735', fontSize: '14px' }}>
+                  Metode Pembayaran
+                </strong>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  {[
+                    { value: 'Cash', label: 'Cash', description: 'Tunai', icon: '💵' },
+                    { value: 'Qris', label: 'QRIS', description: 'Scan QR', icon: '▦' },
+                  ].map(method => (
+                    <button
+                      key={method.value}
+                      type="button"
+                      onClick={() => setPaymentMethod(method.value)}
+                      aria-pressed={paymentMethod === method.value}
+                      style={{
+                        minHeight: '44px',
+                        padding: '8px 10px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '7px',
+                        border: paymentMethod === method.value ? '1.5px solid #718d3e' : '1px solid #dfe5d5',
+                        borderRadius: '8px',
+                        background: paymentMethod === method.value ? '#f1f6e9' : '#fff',
+                        color: '#405735',
+                        cursor: 'pointer',
+                        fontWeight: 600,
+                        fontSize: '13px',
+                      }}
+                    >
+                      <span style={{ fontSize: '16px', lineHeight: 1 }}>{method.icon}</span>
+                      <span>{method.label}</span>
+                      <small style={{ color: '#7b846f', fontWeight: 400, fontSize: '11px' }}>({method.description})</small>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="cart-summary">
                 <div className="summary-row">
                   <span>Subtotal ({cart.reduce((sum, item) => sum + item.qty, 0)} item)</span>
                   <strong>{formatRupiah(total)}</strong>
                 </div>
-                <div className="summary-row discount-row">
-                  <span>Diskon</span>
-                  <button
-                    type="button"
-                    className="discount-button"
-                    onClick={() => setDiscountEnabled(value => !value)}
-                    disabled={cart.length === 0}
-                  >
-                    {discountEnabled ? '✓ Diskon 5% aktif' : '+ Tambah Diskon'}
-                  </button>
-                </div>
-                <div className="summary-row">
-                  <span>Pajak (0%)</span>
-                  <strong>{formatRupiah(0)}</strong>
-                </div>
                 <div className="grand-total">
                   <strong>Total Bayar</strong>
-                  <strong>{formatRupiah(total - (discountEnabled ? total * 0.05 : 0))}</strong>
+                  <strong>{formatRupiah(total)}</strong>
                 </div>
               </div>
 
@@ -708,7 +840,7 @@ function App() {
                     savedOrders.push({
                       id: Date.now(),
                       items: cart,
-                      total: total - (discountEnabled ? total * 0.05 : 0),
+                      total: total,
                       savedAt: new Date().toISOString()
                     });
                     localStorage.setItem('matchamazu_saved_orders', JSON.stringify(savedOrders));
@@ -728,7 +860,7 @@ function App() {
               </div>
             </aside>
           </div>
-          <button type="button" className="mobile-cart-toggle" onClick={() => setMobileCartOpen(value => !value)}><span>🛒 Pesanan ({cart.reduce((sum, item) => sum + item.qty, 0)})</span><strong>{formatRupiah(total - (discountEnabled ? total * 0.05 : 0))}</strong><span>›</span></button>
+          <button type="button" className="mobile-cart-toggle" onClick={() => setMobileCartOpen(value => !value)}><span>🛒 Pesanan ({cart.reduce((sum, item) => sum + item.qty, 0)})</span><strong>{formatRupiah(total)}</strong><span>›</span></button>
           </>
         )}
 
@@ -826,59 +958,229 @@ function App() {
           </section>
         )}
 
-        {/* RIWAYAT TRANSAKSI */}
-        {activeTab === 'orders' && (
-          <section className="admin-section">
-            <div className="admin-heading">
-              <h2>Riwayat Transaksi</h2>
-              <p>
-                {user.role === 'admin'
-                  ? 'Daftar seluruh transaksi.'
-                  : 'Daftar transaksi akun Kasir ini.'}
-              </p>
+
+{/* RIWAYAT TRANSAKSI */}
+{activeTab === 'orders' && (
+  <section className="admin-section">
+    <div className="admin-heading">
+      <h2>Riwayat Transaksi</h2>
+      <p>
+        {user.role === 'admin'
+          ? 'Daftar seluruh transaksi.'
+          : 'Daftar transaksi yang dibuat oleh akun Kasir ini.'}
+      </p>
+    </div>
+
+    <button
+      className="add-menu-button"
+      style={{
+        background: '#718d3e',
+        color: '#fff',
+        border: '1px solid #718d3e',
+      }}
+      onClick={fetchOrders}
+      disabled={loading}
+    >
+      {loading ? 'Memuat...' : 'Muat Ulang'}
+    </button>
+
+    {orders.length === 0 ? (
+      <p className="empty-message">Belum ada transaksi.</p>
+    ) : (
+      <div className="admin-content">
+        {orders.map((order, index) => (
+          <div
+            className="admin-preview-item"
+            key={order.id || index}
+          >
+            <div>
+              <strong>Pesanan #{order.id}</strong>
+              <p>{order.cashier_name || 'Transaksi Matchamazu'}</p>
+              <small>
+                {order.created_at
+                  ? new Date(order.created_at).toLocaleString('id-ID')
+                  : 'Tanggal tidak tersedia'}
+              </small>
+              <br />
+              <small>Status: {order.status || 'pending'}</small>
+              <br />
+              <small>Pembayaran: {order.metode_pembayaran || '-'}</small>
             </div>
 
-            <button
-              className="add-menu-button"
-              onClick={fetchOrders}
-            >
-              Muat Ulang
-            </button>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+              <strong>
+                {formatRupiah(order.total_price)}
+              </strong>
+              <button
+                type="button"
+                className="add-menu-button"
+                style={{
+        background: '#718d3e',
+        color: '#fff',
+        border: '1px solid #718d3e',
+      }}
+                onClick={() => handleViewOrder(order.id)}
+              >
+                Lihat Detail
+              </button>
 
-            {orders.length === 0 ? (
-              <p className="empty-message">
-                Belum ada transaksi.
-              </p>
-            ) : (
-              <div className="admin-content">
-                {orders.map((order, index) => (
-                  <div
-                    className="admin-preview-item"
-                    key={order.id || index}
+              {(user.role === 'admin' || Number(order.user_id) === Number(user.id)) && ['pending', 'processing'].includes(order.status) && (
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleUpdateOrderStatus(order.id, 'completed')}
+                    style={{
+                      padding: '8px 12px',
+                      border: 'none',
+                      borderRadius: '8px',
+                      background: '#718d3e',
+                      color: '#fff',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      fontWeight: 600,
+                    }}
                   >
-                    <div>
-                      <strong>
-                        Pesanan #{order.id}
-                      </strong>
-                      <p>
-                        {order.customer_name ||
-                          order.user_name ||
-                          'Transaksi Matchamazu'}
-                      </p>
-                      <small>
-                        Status: {order.status || 'pending'}
-                      </small>
-                    </div>
+                    Selesai
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleUpdateOrderStatus(order.id, 'cancelled')}
+                    style={{
+                      padding: '8px 12px',
+                      border: '1px solid #e7caca',
+                      borderRadius: '8px',
+                      background: '#fff5f5',
+                      color: '#b42318',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Dibatalkan
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
 
-                    <strong>
-                      {formatRupiah(order.total_price ?? order.total_amount ?? order.total)}
-                    </strong>
-                  </div>
-                ))}
+    {/* MODAL DETAIL PESANAN */}
+    {(selectedOrder || detailLoading) && (
+      <div className="order-modal-overlay">
+        <div className="order-modal">
+          <div className="order-modal-header">
+            <h2>Detail Pesanan #{selectedOrder?.order_id || ''}</h2>
+            <button
+              type="button"
+              onClick={() => setSelectedOrder(null)}
+            >
+              ✕
+            </button>
+          </div>
+
+          {detailLoading ? (
+            <p>Memuat detail pesanan...</p>
+          ) : selectedOrder && (
+            <>
+              <p>
+                <strong>Kasir:</strong> {selectedOrder.cashier_name}
+              </p>
+              <p>
+                <strong>Tanggal:</strong>{' '}
+                {selectedOrder.created_at
+                  ? new Date(selectedOrder.created_at).toLocaleString('id-ID')
+                  : '-'}
+              </p>
+              <p>
+                <strong>Status:</strong> {selectedOrder.status}
+              </p>
+              <p>
+                <strong>Tingkat:</strong> {selectedOrder.tingkat || '-'}
+              </p>
+              <p>
+                <strong>Pembayaran:</strong>{' '}
+                {selectedOrder.metode_pembayaran || '-'}
+              </p>
+
+              <div className="order-detail-list">
+                <h3>Daftar Produk</h3>
+
+                {selectedOrder.items?.length ? (
+                  selectedOrder.items.map(item => (
+                    <div
+                      className="order-detail-item"
+                      key={item.detail_id}
+                    >
+                      <div>
+                        <strong>{item.product_name}</strong>
+                        <small>
+                          {item.quantity} × {formatRupiah(item.price)}
+                        </small>
+                        <small>Tambahan: {item.tambahan || 'Tidak Ada'}</small>
+                      </div>
+                      <strong>
+                        {formatRupiah(item.quantity * item.price)}
+                      </strong>
+                    </div>
+                  ))
+                ) : (
+                  <p>Tidak ada detail produk.</p>
+                )}
               </div>
-            )}
-          </section>
-        )}
+
+              <div className="order-detail-total">
+                <strong>Total Pembayaran</strong>
+                <strong>{formatRupiah(selectedOrder.total_price)}</strong>
+              </div>
+
+              {(user.role === 'admin' || Number(selectedOrder.user_id) === Number(user.id)) && ['pending', 'processing'].includes(selectedOrder.status) && (
+                <div style={{ display: 'flex', gap: '10px', marginTop: '18px' }}>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleUpdateOrderStatus(selectedOrder.order_id || selectedOrder.id, 'completed')}
+                    style={{
+                      flex: 1,
+                      padding: '11px 14px',
+                      border: 'none',
+                      borderRadius: '9px',
+                      background: '#718d3e',
+                      color: '#fff',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Selesai
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleUpdateOrderStatus(selectedOrder.order_id || selectedOrder.id, 'cancelled')}
+                    style={{
+                      flex: 1,
+                      padding: '11px 14px',
+                      border: '1px solid #e7caca',
+                      borderRadius: '9px',
+                      background: '#fff5f5',
+                      color: '#b42318',
+                      cursor: loading ? 'not-allowed' : 'pointer',
+                      fontWeight: 600,
+                    }}
+                  >
+                    Dibatalkan
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    )}
+  </section>
+)}
+
         {activeTab === 'reports' && (
           <section className="analytics-page">
             <div className="analytics-intro">
@@ -1012,14 +1314,360 @@ function App() {
           </section>
         )}
 
-        {['products', 'stock', 'settings'].includes(activeTab) && (
-          <section className="admin-section placeholder-section">
+        
+        {/* HALAMAN PRODUK */}
+        {activeTab === 'products' && (
+          <section className="admin-section">
             <div className="admin-heading">
-              <h2>{activeTab === 'products' ? 'Produk' : activeTab === 'stock' ? 'Stok Bahan' : activeTab === 'reports' ? 'Analitik Penjualan' : activeTab === 'ai' ? 'Tanya AI' : 'Pengaturan'}</h2>
-              <p>Menu ini sudah disiapkan pada navigasi. Fitur detailnya akan kita buat setelah tampilan utama selesai.</p>
+              <div>
+                <h2>Daftar Produk</h2>
+                <p>Kelola produk Matchamazu yang tersimpan di database.</p>
+              </div>
+            </div>
+
+            
+<div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+  {user.role === 'admin' && <button
+    type="button"
+    onClick={() => { setEditingProductId(null); setProductForm({ name: '', description: '', price: '', stock: '', image: null }); setShowProductForm(true); }}
+    style={{
+      padding: '10px 18px',
+      border: 'none',
+      borderRadius: '9px',
+      background: '#718d3e',
+      color: 'white',
+      cursor: 'pointer',
+    }}
+  >
+    + Tambah Produk
+  </button>}
+
+</div>
+
+{showProductForm && user.role === 'admin' && (
+  <form
+  onSubmit={handleAddProduct}
+  className="product-form-card"
+>
+    <h3>{editingProductId ? 'Edit Produk' : 'Tambah Produk Baru'}</h3>
+
+    <label>Nama Produk</label>
+    <input
+      type="text"
+      value={productForm.name}
+      onChange={e => setProductForm({
+        ...productForm,
+        name: e.target.value,
+      })}
+      placeholder="Contoh: Matcha Latte"
+      required
+      style={productInputStyle}
+    />
+
+    <label>Deskripsi</label>
+    <textarea
+      value={productForm.description}
+      onChange={e => setProductForm({
+        ...productForm,
+        description: e.target.value,
+      })}
+      placeholder="Deskripsi produk"
+      style={productInputStyle}
+    />
+
+    <label>Harga</label>
+    <input
+      type="number"
+      min="1"
+      value={productForm.price}
+      onChange={e => setProductForm({
+        ...productForm,
+        price: e.target.value,
+      })}
+      placeholder="25000"
+      required
+      style={productInputStyle}
+    />
+
+    <label>Stok</label>
+    <input
+      type="number"
+      min="0"
+      step="1"
+      value={productForm.stock}
+      onChange={e => setProductForm({
+        ...productForm,
+        stock: e.target.value,
+      })}
+      placeholder="20"
+      required
+      style={productInputStyle}
+    />
+
+    <label>Foto Produk</label>
+    <input
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      onChange={e => setProductForm({
+        ...productForm,
+        image: e.target.files[0] || null,
+      })}
+      style={{
+        display: 'block',
+        margin: '10px 0 20px',
+      }}
+    />
+
+    <div style={{ display: 'flex', gap: '10px' }}>
+      <button
+        type="submit"
+        disabled={savingProduct}
+        style={{
+          padding: '11px 20px',
+          background: '#718d3e',
+          color: 'white',
+          border: 'none',
+          borderRadius: '8px',
+          cursor: 'pointer',
+        }}
+      >
+        {savingProduct ? 'Menyimpan...' : editingProductId ? 'Simpan Perubahan' : 'Simpan Produk'}
+      </button>
+
+      <button
+        type="button"
+        onClick={resetProductForm}
+        style={{
+          padding: '11px 20px',
+          background: '#eee',
+          border: 'none',
+          borderRadius: '8px',
+          cursor: 'pointer',
+        }}
+      >
+        Batal
+      </button>
+    </div>
+  </form>
+)}
+
+
+            {loading && menus.length === 0 && (
+              <p>Memuat data produk...</p>
+            )}
+
+            {!loading && menus.length === 0 && (
+              <div className="admin-heading">
+                <p>Belum ada produk yang tersedia.</p>
+              </div>
+            )}
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                gap: '18px',
+              }}
+            >
+              {menus.map(product => (
+                <article
+                  key={product.id}
+                  style={{
+                    background: '#fff',
+                    border: '1px solid #e5e8dc',
+                    borderRadius: '14px',
+                    padding: '14px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {product.image ? (
+                    <img
+                      src={getImageUrl(product.image)}
+                      alt={product.name}
+                      onError={event => {
+                        event.currentTarget.style.display = 'none';
+                      }}
+                      style={{
+                        width: '100%',
+                        height: '150px',
+                        objectFit: 'cover',
+                        borderRadius: '10px',
+                        marginBottom: '12px',
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        height: '150px',
+                        background: '#edf2e5',
+                        borderRadius: '10px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: '42px',
+                        marginBottom: '12px',
+                      }}
+                    >
+                      🍵
+                    </div>
+                  )}
+
+                  <h3 style={{ margin: '5px 0 8px' }}>
+                    {product.name}
+                  </h3>
+
+                  <p style={{ color: '#718d3e', fontWeight: 'bold' }}>
+                    {formatRupiah(product.price)}
+                  </p>
+
+                  <p style={{ color: '#777', fontSize: '13px' }}>
+                    {product.desc || 'Tidak ada deskripsi'}
+                  </p>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginTop: '12px',
+                      paddingTop: '12px',
+                      borderTop: '1px solid #eee',
+                    }}
+                  >
+                    <span style={{ fontSize: '13px', color: '#777' }}>
+                      Stok tersedia
+                    </span>
+                    <strong>{product.stock}</strong>
+                  </div>
+                  {user.role === 'admin' && (
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '14px' }}>
+                      <button type="button" onClick={() => handleEditProduct(product)} style={{ flex: 1, padding: '9px', border: '1px solid #718d3e', borderRadius: '8px', background: '#f4f7ee', color: '#526b2d', cursor: 'pointer' }}>Edit</button>
+                      <button type="button" onClick={() => setDeleteProductTarget(product)} disabled={loading} style={{ flex: 1, padding: '9px', border: '1px solid #e7caca', borderRadius: '8px', background: '#fff5f5', color: '#b42318', cursor: 'pointer' }}>Hapus</button>
+                    </div>
+                  )}
+                </article>
+              ))}
             </div>
           </section>
         )}
+
+        {/* HALAMAN STOK BAHAN  */}
+        {deleteProductTarget && (
+          <div
+            role="presentation"
+            onClick={() => !loading && setDeleteProductTarget(null)}
+            style={{
+              position: 'fixed', inset: 0, zIndex: 1000,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              padding: '20px', background: 'rgba(35, 45, 28, 0.42)',
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="delete-product-title"
+              onClick={event => event.stopPropagation()}
+              style={{
+                width: '100%', maxWidth: '420px', padding: '28px',
+                borderRadius: '18px', background: '#fffefa',
+                boxShadow: '0 18px 55px rgba(30, 40, 20, 0.2)',
+                textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: '32px', marginBottom: '10px' }}>🗑️</div>
+              <h2 id="delete-product-title" style={{ margin: '0 0 10px', color: '#34452d' }}>
+                Hapus Produk?
+              </h2>
+              <p style={{ margin: '0 0 24px', color: '#777', lineHeight: 1.6 }}>
+                Apakah kamu yakin ingin menghapus produk <strong>{deleteProductTarget.name}</strong>?
+                Jika produk sudah pernah masuk transaksi, produk akan disembunyikan dari daftar tanpa menghapus riwayat transaksi.
+              </p>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setDeleteProductTarget(null)}
+                  style={{
+                    flex: 1, padding: '11px 16px', border: '1px solid #dfe5d5',
+                    borderRadius: '9px', background: '#f4f6ef', color: '#526b2d',
+                    cursor: loading ? 'not-allowed' : 'pointer', fontWeight: 600,
+                  }}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleDeleteProduct}
+                  style={{
+                    flex: 1, padding: '11px 16px', border: 'none',
+                    borderRadius: '9px', background: '#718d3e', color: '#fff',
+                    cursor: loading ? 'not-allowed' : 'pointer', fontWeight: 600,
+                  }}
+                >
+                  {loading ? 'Menghapus...' : 'Ya, Hapus'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showLogoutConfirm && (
+          <div
+            role="presentation"
+            onClick={() => setShowLogoutConfirm(false)}
+            style={{
+              position: 'fixed', inset: 0, background: 'rgba(25, 35, 20, 0.42)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              zIndex: 3000, padding: '20px',
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="logout-confirm-title"
+              onClick={event => event.stopPropagation()}
+              style={{
+                width: '100%', maxWidth: '390px', background: '#fff',
+                borderRadius: '18px', padding: '28px',
+                boxShadow: '0 18px 55px rgba(30, 40, 20, 0.2)',
+                textAlign: 'center',
+              }}
+            >
+              <h2 id="logout-confirm-title" style={{ margin: '0 0 10px', color: '#34452d' }}>
+                Yakin ingin keluar?
+              </h2>
+              <p style={{ margin: '0 0 24px', color: '#777', lineHeight: 1.6 }}>
+                Kamu akan keluar dari akun Matchamazu.
+              </p>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setShowLogoutConfirm(false)}
+                  style={{
+                    flex: 1, padding: '11px 16px', border: '1px solid #dfe5d5',
+                    borderRadius: '9px', background: '#f4f6ef', color: '#526b2d',
+                    cursor: 'pointer', fontWeight: 600,
+                  }}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowLogoutConfirm(false); handleLogout(); }}
+                  style={{
+                    flex: 1, padding: '11px 16px', border: 'none',
+                    borderRadius: '9px', background: '#718d3e', color: '#fff',
+                    cursor: 'pointer', fontWeight: 600,
+                  }}
+                >
+                  Ya, Keluar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
       </main>
       </div>
     </div>

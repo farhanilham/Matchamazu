@@ -121,7 +121,7 @@ function query(sql, values = []) {
 
 // Menampilkan semua produk
 app.get('/api/products', (req, res) => {
-  db.query('SELECT * FROM products', (err, results) => {
+  db.query('SELECT * FROM products WHERE is_active = 1', (err, results) => {
     if (err) {
       console.error('Gagal mengambil produk:', err);
 
@@ -284,6 +284,50 @@ app.put(
     }
   }
 );
+
+// Mengarsipkan produk yang sudah pernah digunakan dalam transaksi.
+// Riwayat transaksi tetap utuh, tetapi produk tidak tampil di katalog.
+app.patch(
+  '/api/products/:id/archive',
+  authenticateToken,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'ID produk tidak valid',
+        });
+      }
+
+      const result = await query(
+        'UPDATE products SET is_active = 0 WHERE id = ?',
+        [id]
+      );
+
+      if (!result.affectedRows) {
+        return res.status(404).json({
+          success: false,
+          message: 'Produk tidak ditemukan',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: 'Produk berhasil disembunyikan dari daftar produk. Riwayat transaksi tetap tersimpan.',
+      });
+    } catch (err) {
+      console.error('Gagal mengarsipkan produk:', err);
+      return res.status(500).json({
+        success: false,
+        message: 'Gagal menyembunyikan produk',
+      });
+    }
+  }
+);
+
 
 // Menghapus produk
 app.delete(
@@ -1016,21 +1060,15 @@ app.put(
   }
 );
 
-// Mengubah status pesanan: khusus Admin
+// Mengubah status pesanan: Admin dapat mengubah semua pesanan,
+// sedangkan Kasir hanya dapat mengubah pesanan miliknya sendiri.
 app.patch(
   '/api/orders/:id/status',
   authenticateToken,
-  requireAdmin,
   async (req, res) => {
     const orderId = Number(req.params.id);
     const { status } = req.body;
-
-    const allowedStatus = [
-      'pending',
-      'processing',
-      'completed',
-      'cancelled',
-    ];
+    const allowedStatus = ['completed', 'cancelled'];
 
     if (!Number.isInteger(orderId) || orderId <= 0) {
       return res.status(400).json({
@@ -1042,7 +1080,7 @@ app.patch(
     if (!allowedStatus.includes(status)) {
       return res.status(400).json({
         success: false,
-        message: 'Status tidak valid',
+        message: 'Status hanya dapat diubah menjadi selesai atau dibatalkan',
       });
     }
 
@@ -1059,9 +1097,8 @@ app.patch(
         });
       });
 
-      // Ambil dan kunci pesanan
       const orders = await query(
-        'SELECT id, status FROM orders WHERE id = ? FOR UPDATE',
+        'SELECT id, user_id, status FROM orders WHERE id = ? FOR UPDATE',
         [orderId]
       );
 
@@ -1071,16 +1108,40 @@ app.patch(
         throw error;
       }
 
-      // Pesanan completed terkunci permanen
-      if (orders[0].status === 'completed') {
-        const error = new Error(
-          'Pesanan yang sudah selesai tidak dapat diubah statusnya'
-        );
+      const order = orders[0];
+
+      if (
+        req.user.role !== 'admin' &&
+        Number(order.user_id) !== Number(req.user.id)
+      ) {
+        const error = new Error('Kamu hanya dapat mengubah transaksi milikmu sendiri');
         error.statusCode = 403;
         throw error;
       }
 
-      // Perbarui status
+      if (['completed', 'cancelled'].includes(order.status)) {
+        const error = new Error(
+          'Transaksi yang sudah selesai atau dibatalkan tidak dapat diubah lagi'
+        );
+        error.statusCode = 409;
+        throw error;
+      }
+
+      // Jika dibatalkan, kembalikan stok setiap produk satu kali.
+      if (status === 'cancelled') {
+        const orderItems = await query(
+          'SELECT product_id, quantity FROM order_details WHERE order_id = ?',
+          [orderId]
+        );
+
+        for (const item of orderItems) {
+          await query(
+            'UPDATE products SET stock = stock + ? WHERE id = ?',
+            [Number(item.quantity), item.product_id]
+          );
+        }
+      }
+
       await query(
         'UPDATE orders SET status = ? WHERE id = ?',
         [status, orderId]
@@ -1097,11 +1158,10 @@ app.patch(
 
       return res.status(200).json({
         success: true,
-        message: 'Status pesanan berhasil diperbarui',
-        data: {
-          order_id: orderId,
-          status,
-        },
+        message: status === 'completed'
+          ? 'Transaksi berhasil diselesaikan'
+          : 'Transaksi berhasil dibatalkan dan stok telah dikembalikan',
+        data: { order_id: orderId, status },
       });
     } catch (err) {
       if (transactionStarted) {
