@@ -1289,6 +1289,54 @@ app.delete(
   }
 );
 
+// Endpoint Tanya AI (Generative AI)
+app.post(
+  '/api/tanya-ai',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const { pertanyaan } = req.body;
+
+      if (!pertanyaan || !pertanyaan.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Pertanyaan tidak boleh kosong',
+        });
+      }
+
+      const response = await fetch('http://127.0.0.1:8001/tanya-ai', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ pertanyaan }),
+        signal: AbortSignal.timeout(65000),
+      });
+
+      const hasil = await response.json();
+
+      if (!response.ok) {
+        return res.status(response.status).json({
+          success: false,
+          message: 'Gagal menghubungi layanan Tanya AI',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        jawaban: hasil.jawaban,
+      });
+    } catch (err) {
+      console.error('Gagal memproses Tanya AI:', err.message);
+
+      return res.status(502).json({
+        success: false,
+        message: 'Layanan Tanya AI sedang tidak tersedia',
+      });
+    }
+  }
+);
+
 // Endpoint utama
 app.get('/', (req, res) => {
   res.status(200).json({

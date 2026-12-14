@@ -55,6 +55,7 @@ const [productForm, setProductForm] = useState({
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [activeCategory, setActiveCategory] = useState('Semua');
   const [aiQuestion, setAiQuestion] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
   const [aiMessages, setAiMessages] = useState([
     { role: 'assistant', text: 'Halo! Aku Matcha AI. Kamu bisa bertanya tentang penjualan, produk terlaris, dan performa toko. Untuk saat ini, jawaban masih berupa demo frontend.' }
   ]);
@@ -362,18 +363,47 @@ const [detailLoading, setDetailLoading] = useState(false);
   const topProducts = Object.entries(productSales).sort((a, b) => b[1] - a[1]).slice(0, 5);
   const maxProductSales = Math.max(1, ...topProducts.map(item => item[1]));
 
-  function handleAskAI(event) {
+
+  async function handleAskAI(event) {
     event.preventDefault();
+
     const question = aiQuestion.trim();
-    if (!question) return;
-    const reply = `Ini masih tampilan demo Tanya AI. Data transaksi yang sedang dimuat berjumlah ${analyticsOrders.length} transaksi dengan total nilai ${formatRupiah(analyticsRevenue)}. Setelah API AI dan data penjualan dari tim diintegrasikan, aku bisa memberikan analisis yang lebih spesifik untuk pertanyaan: "${question}".`;
+    if (!question || aiLoading) return;
+
     setAiMessages(current => [
       ...current,
-      { role: 'user', text: question },
-      { role: 'assistant', text: reply }
+      { role: 'user', text: question }
     ]);
-    setAiQuestion('');
+
+   setAiQuestion('');
+   setAiLoading(true);
+
+     try {
+       const response = await api.post('/tanya-ai', {
+         pertanyaan: question
+      });
+
+    setAiMessages(current => [
+       ...current,
+       {
+         role: 'assistant',
+         text: response.data.jawaban || 'Maaf, AI belum memberikan jawaban.'
+       }
+     ]);
+    } catch (error) {
+      setAiMessages(current => [
+        ...current,
+        {
+          role: 'assistant',
+          text: error.response?.data?.message ||
+            'Maaf, layanan Tanya AI sedang tidak tersedia. Silakan coba lagi.'
+        }
+      ]);
+    } finally {
+     setAiLoading(false);
+   }
   }
+
 
   // Checkout transaksi
   async function handleCheckout() {
@@ -1296,7 +1326,10 @@ async function handleViewOrder(orderId) {
               ))}
             </div>
             <div className="ai-chat-panel">
-              <div className="ai-chat-header"><strong>Percakapan</strong><span>Mode demo frontend</span></div>
+              <div className="ai-chat-header">
+                <strong>Percakapan</strong>
+                <span>{aiLoading ? 'AI sedang berpikir...' : 'Terhubung ke Matcha AI'}</span>
+              </div>
               <div className="ai-chat-messages">
                 {aiMessages.map((message, index) => (
                   <div className={`ai-message ${message.role}`} key={index}>
@@ -1307,9 +1340,13 @@ async function handleViewOrder(orderId) {
               </div>
               <form className="ai-chat-form" onSubmit={handleAskAI}>
                 <input value={aiQuestion} onChange={event => setAiQuestion(event.target.value)} placeholder="Tanyakan sesuatu tentang bisnis Matchamazu..." />
-                <button type="submit" disabled={!aiQuestion.trim()}>Kirim ↑</button>
+                <button type="submit" disabled={!aiQuestion.trim() || aiLoading}>
+                  {aiLoading ? 'Mengirim...' : 'Kirim ↑'}
+                </button>
               </form>
-              <small className="ai-disclaimer">Jawaban saat ini hanya simulasi tampilan. Integrasi layanan Generative AI akan dilakukan bersama tim.</small>
+              <small className="ai-disclaimer">
+                Matcha AI membantu menganalisis informasi bisnis Matchamazu.
+              </small>
             </div>
           </section>
         )}
