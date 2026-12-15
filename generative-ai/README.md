@@ -1,104 +1,148 @@
+# Generative AI – Matchamazu
 
-# Generative AI - Matchamazu
+Folder ini berisi pengembangan fitur **Tanya AI**, yaitu fitur yang membantu pemilik Matchamazu memahami kondisi bisnis dan penjualan berdasarkan dataset yang disediakan oleh tim Data Science.
 
 Folder ini digunakan untuk mengembangkan fitur Tanya AI yang membantu pemilik Matchamazu memahami kondisi bisnis dan penjualan berdasarkan dataset yang disediakan oleh tim Data Science.
+## 1. Teknologi yang Digunakan
 
-## Tugas Ardellia
-
-1. Menentukan dan menggunakan layanan Generative AI.
-2. Mengintegrasikan Gemini API ke dalam aplikasi.
-3. Membuat prompt agar AI memahami konteks bisnis Matchamazu.
-4. Menghubungkan AI dengan dataset dan hasil analisis penjualan.
-5. Mengembangkan fitur Tanya AI.
-6. Mengembangkan REST API menggunakan FastAPI.
-7. Menguji relevansi dan ketepatan jawaban AI.
-8. Menangani input kosong, pertanyaan di luar konteks, dan data yang tidak tersedia.
-
-## Teknologi dan Library
-
-| Teknologi / Library | Kegunaan |
+| Teknologi | Kegunaan |
 |---|---|
-| Python | Bahasa pemrograman yang digunakan untuk mengembangkan fitur Generative AI. |
-| Google Gemini API | Layanan Generative AI untuk menghasilkan jawaban berdasarkan konteks bisnis dan data penjualan Matchamazu. |
-| google-genai | Library Python untuk mengakses dan mengintegrasikan Google Gemini API. |
-| FastAPI | Framework Python untuk membangun REST API agar fitur Tanya AI dapat diakses oleh layanan lain. |
-| Uvicorn | Server ASGI untuk menjalankan aplikasi FastAPI. |
-| Pandas | Library untuk membaca, mengolah, dan menganalisis dataset penjualan. |
-| OpenPyXL | Library untuk mendukung pembacaan file Excel melalui Pandas. |
-| python-dotenv | Library untuk mengelola konfigurasi lingkungan, termasuk API Key melalui file `.env`. |
-| Pydantic | Library untuk memvalidasi data masukan pada REST API. |
+| Python | Bahasa pemrograman |
+| Kilau Jangkau API | Layanan untuk mengakses model Generative AI |
+| DeepSeek V4.1 Flash | Model AI yang digunakan untuk menghasilkan jawaban |
+| FastAPI | Membangun REST API |
+| Uvicorn | Menjalankan server FastAPI |
+| Pandas | Membaca dan mengolah dataset |
+| OpenPyXL | Membaca file Excel |
+| Requests | Mengirim permintaan ke layanan AI |
+| python-dotenv | Membaca konfigurasi dari file `.env` |
+| Pydantic | Memvalidasi data masukan API |
 
-## Dataset
+## 2. Dataset
 
-**Nama file:** `Dataset Matchamazu.xlsx`
+Dataset yang digunakan merupakan data simulasi (*dummy*) hasil pengolahan tim Data Science untuk proyek Capstone Matchamazu.
 
-Dataset ini merupakan dataset bersih hasil pengolahan tim Data Science yang digunakan sebagai sumber informasi penjualan untuk fitur Tanya AI.
+File dataset:
+- `Dataset Matchamazu.xlsx`
+- `Matchamazu_Clean_Dataset.xlsx`
 
-Dataset terdiri dari dua lembar kerja (*worksheet*):
-- `Transaksi_Bersih`
-- `Detail_Pesanan_Bersih`
+Dataset memiliki lembar kerja transaksi dan detail pesanan. Ringkasan penjualan hanya menghitung transaksi yang berstatus selesai.
 
-Dataset berisi 500 transaksi, dengan 485 transaksi selesai dan 15 transaksi dibatalkan. Ringkasan penjualan hanya menghitung transaksi yang berstatus selesai.
+Berdasarkan dataset pengujian:
+- Total transaksi: 500
+- Transaksi selesai: 485
+- Transaksi dibatalkan: 15
+- Periode data: 1 Agustus–31 Oktober 2026
 
-**Sumber:** Dataset internal yang disediakan oleh tim Data Science untuk proyek Capstone Matchamazu.
+**Catatan:** Dataset bukan catatan transaksi aktual usaha Matchamazu.
 
-**Catatan:** Dataset yang digunakan merupakan data simulasi (*dummy*), bukan catatan transaksi aktual usaha Matchamazu. Dataset ini digunakan untuk mendukung pengembangan, pengolahan informasi penjualan, dan pengujian fitur Tanya AI.
+## 3. Konfigurasi API
 
-## Sumber API, Teknologi, dan Data
+Fitur Tanya AI menggunakan Kilau Jangkau API dengan model:
 
-**Dokumentasi teknologi dan library:**
-- Python: https://docs.python.org/3/
-- Google Gemini API: https://ai.google.dev/gemini-api/docs
-- Google Gen AI SDK: https://googleapis.github.io/python-genai/
-- FastAPI: https://fastapi.tiangolo.com/
-- Uvicorn: https://www.uvicorn.org/
-- Pandas: https://pandas.pydata.org/docs/
-- OpenPyXL: https://openpyxl.readthedocs.io/
-- python-dotenv: https://pypi.org/project/python-dotenv/
-- Pydantic: https://docs.pydantic.dev/
+`deepseek/deepseek-v4.1-flash:uncensored`
 
-**Sumber dataset:**
-- Dataset internal hasil pengolahan tim Data Science Capstone Matchamazu.
+Endpoint API:
 
-## Contoh Pertanyaan
+`https://kilau.jangkau.online/v1/chat/completions`
+
+Token API disimpan di file `backend/.env` menggunakan variabel:
+
+`KILAU_JANGKAU_TOKEN=isi_token_api`
+
+Jangan mengunggah file `.env` atau membagikan token API ke publik. File tersebut harus tetap diabaikan oleh Git.
+
+## 4. Instalasi
+
+Pastikan Python sudah terpasang.
+
+Dari folder utama proyek, jalankan:
+
+```bash
+cd generative-ai
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Pastikan file `backend/.env` sudah memiliki token API dengan nama variabel yang sesuai.
+
+## 5. Menjalankan REST API
+
+Pastikan terminal berada di folder `generative-ai` dan virtual environment sudah aktif.
+
+Jalankan:
+
+```bash
+uvicorn api:app --reload --host 127.0.0.1 --port 8001
+```
+
+Jika berhasil, layanan Tanya AI berjalan pada:
+
+`http://127.0.0.1:8001`
+
+Dokumentasi dan pengujian API dapat diakses melalui Swagger UI:
+
+`http://127.0.0.1:8001/docs`
+
+Endpoint Tanya AI:
+
+`POST /tanya-ai`
+
+Contoh input:
+
+```json
+{
+  "pertanyaan": "Berapa total omzet Matchamazu?"
+}
+```
+
+Contoh format respons:
+
+```json
+{
+  "jawaban": "..."
+}
+```
+
+## 6. Integrasi dengan Backend
+
+Backend Express menghubungkan aplikasi utama dengan layanan FastAPI melalui endpoint:
+
+`POST /api/tanya-ai`
+
+Backend meneruskan pertanyaan ke layanan FastAPI pada:
+
+`http://127.0.0.1:8001/tanya-ai`
+
+Endpoint backend menggunakan autentikasi pengguna aplikasi.
+
+## 7. Contoh Pertanyaan
 
 - Bagaimana perkembangan penjualan Matchamazu?
 - Produk apa yang paling banyak terjual?
-- Bagaimana kondisi omzet penjualan?
+- Berapa total omzet Matchamazu?
+- Metode pembayaran apa yang paling banyak digunakan?
+- Pada jam berapa transaksi paling ramai?
 - Berapa rata-rata omzet per transaksi?
 
-## Output
+## 8. Pengujian Tanya AI
 
-Layanan Tanya AI berbasis Gemini API yang dapat memberikan jawaban berdasarkan konteks bisnis dan ringkasan dataset penjualan Matchamazu melalui REST API.
+Pengujian dilakukan melalui Swagger UI pada endpoint `POST /tanya-ai` menggunakan dataset final.
 
-## Pengujian Tanya AI
+Beberapa hasil pengujian:
 
-Pengujian dilakukan melalui REST API FastAPI menggunakan Swagger UI pada endpoint `POST /tanya-ai`. Pengujian berikut dilakukan menggunakan dataset final.
+| Pertanyaan | Hasil yang diharapkan | Hasil |
+|---|---|---|
+| Berapa total omzet Matchamazu? | Rp26.989.000 | Sesuai |
+| Produk apa yang paling banyak terjual? | Blueberry Matcha Latte, 190 unit | Sesuai |
+| Metode pembayaran paling banyak digunakan? | QRIS, 306 transaksi | Sesuai |
+| Jam transaksi paling ramai? | Pukul 14.00, 50 transaksi | Sesuai |
+| Berapa transaksi yang dibatalkan? | 15 transaksi | Sesuai |
+| Berapa keuntungan bersih Oktober 2026? | Menjelaskan bahwa data biaya tidak tersedia | Sesuai |
 
-| No. | Pertanyaan | Hasil yang diharapkan | Hasil pengujian |
-|---|---|---|---|
-| 1 | Berapa total omzet Matchamazu? | Rp26.989.000 | Sesuai |
-| 2 | Produk apa yang paling banyak terjual? | Blueberry Matcha Latte, 190 unit | Sesuai |
-| 3 | Berapa omzet Matchamazu pada bulan Agustus 2026? | Rp8.808.000 | Sesuai |
-| 4 | Metode pembayaran apa yang paling banyak digunakan pelanggan? | QRIS, 306 transaksi | Sesuai |
-| 5 | Pada jam berapa transaksi Matchamazu paling ramai? | Pukul 14.00, 50 transaksi | Sesuai |
-| 6 | Hari apa yang paling ramai transaksi? | Selasa, 80 transaksi | Sesuai |
-| 7 | Tambahan apa yang paling populer? | Oatside, 204 unit | Sesuai |
-| 8 | Berapa banyak transaksi yang dibatalkan? | 15 transaksi | Sesuai |
-| 9 | Bagaimana perkembangan penjualan Matchamazu? | Ringkasan omzet Agustus–Oktober 2026 | Sesuai |
-| 10 | Berapa rata-rata omzet per transaksi? | Rp55.647 | Sesuai |
-| 11 | *(Input kosong)* | Pesan bahwa pertanyaan tidak boleh kosong | Sesuai |
-| 12 | Siapa presiden pertama Indonesia? | Penolakan sopan karena pertanyaan di luar konteks penjualan Matchamazu | Sesuai |
-| 13 | Berapa keuntungan bersih Matchamazu pada Oktober 2026? | Menjelaskan data biaya tidak tersedia dan menyampaikan omzet Oktober Rp9.997.000 | Sesuai |
+Pengujian juga mencakup input kosong dan pertanyaan di luar konteks bisnis Matchamazu.
 
-Pengujian nomor 1–10 memeriksa jawaban berdasarkan ringkasan dataset. Pengujian nomor 11–13 memeriksa penanganan input kosong, pertanyaan di luar konteks, dan data yang tidak tersedia.
+## 9. Penanggung Jawab
 
-## Kendala Selama Pengembangan
-
-Pada tahap pengembangan awal, ketika dataset yang digunakan belum final, layanan Gemini beberapa kali mengembalikan error `503 UNAVAILABLE` dengan pesan bahwa model sedang mengalami permintaan tinggi (*high demand*). Program melakukan percobaan ulang sebanyak dua kali. Jika layanan tetap gagal, fungsi Tanya AI mengembalikan pesan cadangan bahwa layanan AI sedang sibuk.
-
-Setelah dataset final digunakan, pengujian ulang tidak lagi menunjukkan error 503 tersebut. Namun, tidak dapat dipastikan bahwa perubahan dataset merupakan penyebab hilangnya error, karena error 503 juga dapat berkaitan dengan ketersediaan layanan Gemini pada saat permintaan dikirim.
-
-## Penanggung Jawab
-
-Ardellia / Next Gen AI
+Ardellia – Next Gen AI

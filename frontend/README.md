@@ -1,31 +1,16 @@
+# React + Vite
 
-# Frontend - Matchamazu
+This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
-Folder ini digunakan untuk mengembangkan tampilan antarmuka website Matchamazu menggunakan React dan Vite.
+Currently, two official plugins are available:
 
-## Tugas Zhafarina
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-1. Membuat tampilan dashboard.
-2. Membuat halaman daftar pesanan.
-3. Membuat form tambah pesanan.
-4. Membuat halaman detail pesanan.
-5. Membuat fitur edit dan hapus pesanan.
-6. Membuat tampilan pembaruan status pesanan.
-7. Menghubungkan frontend dengan REST API backend.
-8. Memastikan tampilan responsif pada desktop dan mobile.
+## React Compiler
 
-## Teknologi
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
-- React
-- Vite
-- JavaScript
-- CSS / Tailwind CSS
-- Axios
+## Expanding the Oxlint configuration
 
-## Output
-
-Website Matchamazu dengan tampilan yang mudah digunakan dan seluruh fitur utama terhubung dengan backend.
-
-## Penanggung Jawab
-
-Zhafarina / Full Stack Developer
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
