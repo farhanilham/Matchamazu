@@ -8,7 +8,10 @@ from data_penjualan import ringkasan_penjualan
 from hasil_analisis import HASIL_ANALISIS
 
 
-load_dotenv()
+load_dotenv(
+    dotenv_path=os.path.join(os.path.dirname(__file__), "..", "backend", ".env"),
+    override=True
+)
 
 KILAU_TOKEN = os.getenv("KILAU_JANGKAU_TOKEN")
 ENDPOINT = "https://kilau.jangkau.online/v1/chat/completions"
