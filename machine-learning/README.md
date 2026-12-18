@@ -1,268 +1,227 @@
-# Machine Learning - Matchamazu
-
-Folder ini digunakan untuk mengembangkan model Machine Learning yang membantu menganalisis dan memprediksi kondisi penjualan Matchamazu berdasarkan data historis.
-
-## Tugas Suci
-
-1. Memahami dataset yang telah diproses oleh tim Data Science.
-2. Menentukan tujuan dan target prediksi.
-3. Menentukan algoritma Machine Learning yang sesuai.
-4. Mengembangkan minimal dua model untuk dibandingkan.
-5. Melakukan training dan testing model.
-6. Mengevaluasi performa model menggunakan metrik yang sesuai.
-7. Memilih model terbaik berdasarkan hasil evaluasi.
-8. Menyiapkan model agar dapat diintegrasikan ke aplikasi.
-
-## Kandidat Algoritma
-
-- Linear Regression
-- Random Forest Regressor
-- Gradient Boosting 
-
-## Tools
-
-- Python
-- Pandas
-- NumPy
-- Scikit-learn
-- Matplotlib
-
-## Output
-
-Model Machine Learning yang telah dilatih dan dievaluasi, beserta hasil prediksi dan dokumentasi evaluasinya.
-
-## Penanggung Jawab
-
-Suci / Next Gen AI
-
 # Machine Learning – Matchamazu
 
 **Capstone Project – Website Pengelolaan Pesanan UMKM Matchamazu**
 
-## 1. Deskripsi Proyek
+Folder ini berisi pengembangan model Machine Learning untuk memperkirakan total nilai transaksi berdasarkan informasi detail pesanan. Model disediakan melalui layanan FastAPI agar dapat diakses oleh Backend Matchamazu.
 
-Machine Learning merupakan salah satu bagian pengembangan sistem Capstone Matchamazu yang bertujuan membantu proses pengelolaan pesanan melalui penerapan model prediksi total nilai transaksi.
+## 1. Tujuan Pengembangan
 
-Model dikembangkan untuk memperkirakan total transaksi berdasarkan informasi detail pesanan yang dimasukkan ke dalam sistem. Pengembangan dilakukan menggunakan data transaksi UMKM Matchamazu dengan menerapkan beberapa algoritma regresi untuk memperoleh model yang memiliki performa terbaik.
+1. Memeriksa dan menyiapkan data transaksi untuk pemodelan.
+2. Mengembangkan fitur dari detail item pesanan.
+3. Membandingkan beberapa algoritma regresi.
+4. Mengevaluasi hasil prediksi menggunakan metrik regresi.
+5. Menyimpan model terpilih dan menyediakan endpoint prediksi.
+6. Mengintegrasikan layanan prediksi dengan Backend Matchamazu.
 
-Proses pengerjaan meliputi pemeriksaan dataset, pembersihan data, eksplorasi data, penentuan target, pengembangan fitur, perbandingan algoritma, evaluasi model, validasi, hingga integrasi menggunakan FastAPI agar model dapat digunakan oleh Backend Matchamazu.
+## 2. Dataset dan Target Prediksi
 
-## 2. Tujuan Pengembangan Machine Learning
+Dataset sumber berada di `dataset/Dataset Matchamazu.xlsx`. Dataset tersebut digunakan bersama hasil pengolahan fitur pada `hasil/dataset_fitur_detail.xlsx`.
 
-Pengembangan Machine Learning pada proyek ini memiliki beberapa tujuan:
+Target prediksi adalah `Total_Transaksi`, yaitu nilai total transaksi. Pada proses pemilihan model, data transaksi berstatus `Selesai` digunakan dan fitur transaksi digabungkan berdasarkan `ID_Transaksi`.
 
-1. Mengolah data transaksi Matchamazu agar dapat digunakan dalam proses pemodelan.
-2. Menganalisis karakteristik dan hubungan antarvariabel pada data transaksi.
-3. Mengembangkan fitur berdasarkan detail pesanan sebagai input model.
-4. Membandingkan beberapa algoritma regresi untuk memperoleh model prediksi terbaik.
-5. Mengevaluasi performa model menggunakan metrik evaluasi regresi.
-6. Mengintegrasikan model Machine Learning dengan sistem Backend melalui FastAPI.
+## 3. Tahapan Pengerjaan
 
-## 3. Dataset
+### 3.1 Pemeriksaan dan Eksplorasi Data
 
-Dataset yang digunakan merupakan data transaksi UMKM Matchamazu yang diperoleh dari proyek pengelolaan pesanan.
+Pemeriksaan dilakukan terhadap struktur dataset, nama kolom, tipe data, kelengkapan nilai, status pesanan, distribusi target, nilai transaksi, serta kemungkinan anomali dan outlier. Notebook terkait tersedia di folder `notebooks/`.
 
-Data transaksi digunakan sebagai dasar dalam proses analisis dan pengembangan model. Dataset yang digunakan mencakup informasi transaksi dan detail pesanan yang diperlukan untuk membangun fitur prediksi.
+### 3.2 Data Preparation dan Pemeriksaan Anomali
 
-Target prediksi yang digunakan adalah:
+Data dipersiapkan agar dapat digunakan dalam proses training. Tahapan yang terdokumentasi mencakup pemeriksaan nilai kosong, duplikasi, transaksi bernilai negatif, distribusi target, serta identifikasi outlier menggunakan pendekatan Interquartile Range (IQR).
 
-`Total_Transaksi`
+Penanganan outlier dipertimbangkan berdasarkan karakteristik transaksi, bukan menghapus nilai secara otomatis.
 
-Target tersebut merepresentasikan total nilai transaksi yang ingin diperkirakan berdasarkan informasi pesanan.
+### 3.3 Feature Engineering
 
-### 3.1 Sumber dan Persiapan Dataset
+Informasi detail pesanan diolah menjadi fitur yang mewakili karakteristik transaksi, antara lain:
 
-Dataset melalui proses pemeriksaan sebelum digunakan dalam pemodelan. Pemeriksaan dilakukan untuk memahami struktur data, memastikan kelengkapan informasi, dan menentukan data yang relevan untuk analisis.
-
-Beberapa proses yang dilakukan meliputi:
-
-- Pemeriksaan struktur dataset dan tipe data.
-- Pemeriksaan data kosong dan duplikasi.
-- Pemeriksaan status transaksi.
-- Pemeriksaan nilai transaksi.
-- Identifikasi transaksi negatif.
-- Pemeriksaan distribusi nilai target.
-- Pemeriksaan outlier dan anomali data.
-
-## 4. Data Inspection dan Exploration
-
-Tahap Data Inspection dan Exploration dilakukan untuk memahami karakteristik dataset serta mengetahui kondisi data sebelum memasuki proses pemodelan.
-
-Analisis yang dilakukan meliputi:
-
-### 4.1 Pemeriksaan Dataset
-
-Memeriksa struktur dataset, jumlah data, nama kolom, tipe data, kelengkapan informasi, dan karakteristik setiap variabel.
-
-### 4.2 Analisis Distribusi Target
-
-Menganalisis distribusi nilai `Total_Transaksi` untuk mengetahui pola persebaran nilai transaksi dan memahami karakteristik target prediksi.
-
-### 4.3 Analisis Korelasi
-
-Menganalisis hubungan antarvariabel untuk mengetahui keterkaitan fitur dengan target prediksi serta membantu menentukan variabel yang relevan.
-
-### 4.4 Analisis Transaksi dan Anomali
-
-Melakukan pemeriksaan terhadap nilai transaksi negatif, transaksi yang tidak valid, serta kemungkinan adanya nilai yang menyimpang dari pola data.
-
-## 5. Data Preparation dan Data Cleaning
-
-Tahap Data Preparation dilakukan untuk memastikan data yang digunakan memiliki kualitas yang sesuai untuk proses pemodelan.
-
-Proses yang dilakukan meliputi:
-
-1. Pemeriksaan kelengkapan dan validitas data.
-2. Pemeriksaan transaksi dengan nilai negatif.
-3. Identifikasi outlier menggunakan metode Interquartile Range (IQR).
-4. Analisis penyebab munculnya outlier.
-5. Pemeriksaan validitas outlier berdasarkan karakteristik transaksi.
-6. Penentuan strategi penanganan anomali.
-7. Persiapan variabel yang digunakan dalam pemodelan.
-
-Penanganan outlier dilakukan dengan mempertimbangkan karakteristik transaksi agar nilai yang masih valid tidak langsung dihapus hanya karena memiliki nominal yang berbeda dari sebagian besar data.
-
-## 6. Feature Engineering
-
-Feature Engineering merupakan proses pembentukan fitur baru berdasarkan informasi detail pesanan agar data dapat digunakan oleh algoritma Machine Learning.
-
-Pada tahap ini, informasi detail pesanan diolah menjadi sejumlah variabel yang merepresentasikan karakteristik transaksi.
-
-Fitur yang dikembangkan mencakup:
-
-- Jumlah item dalam pesanan.
+- Jumlah baris/item dalam pesanan.
 - Total kuantitas pesanan.
 - Jumlah produk unik.
-- Jenis produk yang dipesan.
-- Informasi add-on sesuai ketersediaan data.
+- Jumlah tingkat/grade unik.
+- Jumlah baris pesanan yang memiliki tambahan.
+- Indikator kategori produk, tingkat, dan tambahan.
+- Jam, hari dalam minggu, dan bulan transaksi.
+- Metode pembayaran.
 
-Pengembangan fitur bertujuan agar model dapat mempelajari hubungan antara karakteristik pesanan dengan total nilai transaksi.
+Fitur tersebut disiapkan agar model dapat mempelajari hubungan antara karakteristik pesanan dan nilai total transaksi.
 
-Setelah fitur terbentuk, dilakukan pemeriksaan kembali untuk memastikan fitur yang digunakan sesuai dengan kebutuhan prediksi dan tidak mengandung kebocoran informasi target.
+### 3.4 Pengembangan dan Perbandingan Model
 
-## 7. Pengembangan dan Perbandingan Model
+Tiga algoritma regresi diuji:
 
-Pengembangan model dilakukan menggunakan algoritma regresi karena target yang diprediksi berupa nilai numerik, yaitu total nilai transaksi.
+- **Linear Regression:** model regresi linear sebagai pendekatan pembanding.
+- **Random Forest Regressor:** model ensemble berbasis decision tree.
+- **Gradient Boosting Regressor:** model ensemble yang dibangun secara bertahap untuk memperbaiki kesalahan prediksi.
 
-Tiga algoritma yang dibandingkan adalah:
+Eksperimen juga mencakup baseline, fitur tambahan, penggunaan status pesanan, penanganan outlier, serta pengembangan fitur detail.
 
-### 7.1 Linear Regression
+### 3.5 Evaluasi dan Pemilihan Model
 
-Linear Regression digunakan untuk memodelkan hubungan antara variabel input dan target melalui pendekatan hubungan linear. Model ini digunakan sebagai salah satu metode pembanding dalam memprediksi total nilai transaksi.
+Model dibandingkan menggunakan metrik berikut:
 
-### 7.2 Random Forest Regressor
+- **MAE (Mean Absolute Error):** rata-rata selisih absolut nilai aktual dan prediksi.
+- **RMSE (Root Mean Squared Error):** ukuran kesalahan prediksi yang memberi penalti lebih besar pada kesalahan besar.
+- **R² Score:** ukuran kemampuan model menjelaskan variasi target.
 
-Random Forest Regressor merupakan algoritma ensemble yang menggabungkan beberapa decision tree untuk menghasilkan prediksi. Algoritma ini digunakan untuk mempelajari pola hubungan yang lebih kompleks pada data transaksi.
+Berdasarkan file `hasil/perbandingan_model_fitur_detail_valid.xlsx` dan `hasil/pemilihan_model_terbaik.xlsx`, hasil perbandingan model fitur detail adalah:
 
-### 7.3 Gradient Boosting Regressor
+| Model | MAE | RMSE | R² |
+|---|---:|---:|---:|
+| Linear Regression | 2.730,02 | 4.216,93 | 0,9820 |
+| Gradient Boosting | 3.024,19 | 4.980,78 | 0,9749 |
+| Random Forest | 3.672,58 | 6.358,88 | 0,9591 |
 
-Gradient Boosting Regressor merupakan algoritma ensemble yang membangun model secara bertahap dengan memperbaiki kesalahan prediksi dari model sebelumnya.
+Berdasarkan hasil tersebut, **Linear Regression** dipilih sebagai model tersimpan pada `hasil/model_terbaik_matchamazu.joblib`.
 
-### 7.4 Perbandingan Model
+**Catatan interpretasi:** Hasil di atas berasal dari eksperimen fitur detail dan berbeda dari eksperimen penanganan outlier yang dicatat pada `hasil/ringkasan_hasil_eksperimen.md`. Pada eksperimen outlier terpisah, Linear Regression memperoleh MAE 26.034,77, RMSE 31.426,07, dan R² -0,0053.
 
-Ketiga algoritma dibandingkan untuk mengetahui model yang memberikan hasil prediksi paling baik.
+Kedua hasil tersebut tidak boleh dicampur karena berasal dari rangkaian eksperimen yang berbeda. Daftar fitur pada `hasil/validasi_daftar_fitur_model.xlsx` juga masih menandai sumber input fitur sebagai hal yang perlu divalidasi.
 
-Perbandingan dilakukan menggunakan fitur yang telah dipersiapkan dan metrik evaluasi yang sama agar hasil pengujian dapat dianalisis secara objektif.
+Karena itu, hasil evaluasi belum dengan sendirinya membuktikan performa yang sama pada seluruh pesanan operasional. Pengujian dengan data baru tetap diperlukan.
 
-Selain pengujian awal, dilakukan pengembangan fitur detail dan pengujian ulang untuk mengetahui pengaruh fitur terhadap performa model.
+### 3.6 Penyimpanan dan Integrasi Model
 
-## 8. Audit Data Leakage dan Validasi Model
+Model disimpan menggunakan Joblib dalam file `hasil/model_terbaik_matchamazu.joblib`.
 
-Audit Data Leakage dilakukan untuk memeriksa kemungkinan adanya kebocoran informasi dari target ke dalam fitur input.
+Layanan FastAPI memuat model tersebut dan menerima detail pesanan untuk menghasilkan estimasi total transaksi.
 
-Pemeriksaan ini bertujuan memastikan bahwa model tidak menggunakan informasi yang seharusnya tidak tersedia ketika prediksi dilakukan.
+Backend mengirimkan detail item, tingkat, waktu pesanan, dan metode pembayaran ke endpoint prediksi. Hasil prediksi dikembalikan sebagai estimasi dalam mata uang IDR.
 
-Setelah audit, dilakukan validasi fitur untuk memastikan variabel yang digunakan sesuai dengan informasi yang tersedia pada saat pesanan akan diprediksi.
+## 4. API Prediksi
 
-Selanjutnya, model diuji menggunakan data pesanan baru untuk melihat apakah model dapat menghasilkan estimasi total transaksi berdasarkan informasi detail pesanan.
+Layanan prediksi berada di `api/main.py`.
 
-## 9. Evaluasi Model
+Endpoint yang tersedia:
 
-Evaluasi dilakukan untuk mengukur dan membandingkan kemampuan setiap algoritma dalam memprediksi total nilai transaksi.
+| Method | Endpoint | Fungsi |
+|---|---|---|
+| GET | `/` | Memeriksa layanan dan nama model yang dimuat. |
+| GET | `/health` | Memeriksa status model dan jumlah fitur. |
+| POST | `/predict` | Menghasilkan estimasi total transaksi dari detail pesanan. |
 
-Metrik evaluasi yang digunakan meliputi:
+Contoh request `POST /predict`:
 
- Metrik | Keterangan |
-|---|---|
-| MAE | Mengukur rata-rata selisih absolut antara nilai aktual dan prediksi. |
-| MSE | Mengukur rata-rata kuadrat kesalahan prediksi. |
-| RMSE | Mengukur besarnya kesalahan prediksi dalam satuan target. |
-| R² | Mengukur kemampuan model dalam menjelaskan variasi target. |
+```json
+{
+  "items": [
+    {
+      "nama_produk": "Matcha Latte",
+      "tingkat": "Premium Grade",
+      "jumlah": 2,
+      "tambahan": "Tidak Ada"
+    }
+  ],
+  "waktu_pesanan": "2026-10-15T14:00:00",
+  "metode_pembayaran": "Qris"
+}
+```
 
-### 9.1 Hasil Evaluasi
+Contoh bentuk response:
 
-Berdasarkan hasil eksperimen yang telah dilaporkan, Linear Regression pernah memperoleh hasil sebagai berikut pada salah satu tahap pengujian setelah pengembangan fitur:
+```json
+{
+  "status": "success",
+  "prediksi_total_transaksi": 30000,
+  "mata_uang": "IDR"
+}
+```
 
-| Metrik | Hasil |
-|---|---:|
-| R² | 0,9822 |
-| MAE | Rp2.703,30 |
-| RMSE | Rp4.191,35 |
-| MSE | 31426.072757 |
+Nilai pada contoh response hanya ilustrasi format, bukan hasil prediksi aktual untuk request tersebut. Kategori produk, tingkat, tambahan, dan metode pembayaran harus sesuai dengan kategori yang dikenal model.
 
+## 5. Menjalankan Layanan Prediksi
 
-### 9.2 Pemilihan Model
+Pastikan Python dan dependency berikut tersedia di lingkungan pengembangan:
 
-Linear Regression menjadi kandidat model terbaik berdasarkan hasil eksperimen yang telah dilakukan.
+- FastAPI
+- Uvicorn
+- Pydantic
+- Pandas
+- Scikit-learn
+- Joblib
 
-Pemilihan model mempertimbangkan hasil pengukuran kesalahan prediksi melalui MAE, MSE, dan RMSE, serta kemampuan model dalam menjelaskan variasi target melalui R².
+Dari direktori utama repository, buat virtual environment:
 
-Model final ditetapkan berdasarkan hasil evaluasi dan validasi akhir, bukan hanya berdasarkan satu nilai metrik.
+```bash
+python -m venv .venv
+```
 
-## 10. Pengujian Prediksi Pesanan Baru
+Aktifkan pada macOS/Linux:
 
-Setelah proses pemodelan dan pemilihan model, dilakukan pengujian menggunakan data pesanan baru.
+```bash
+source .venv/bin/activate
+```
 
-Pengujian bertujuan mengetahui apakah model dapat menerima fitur pesanan dan menghasilkan estimasi total transaksi.
+Aktifkan pada Windows:
 
-Tahap ini juga digunakan untuk memeriksa kesesuaian fitur input dengan fitur yang digunakan selama pelatihan model.
+```powershell
+.venv\Scripts\activate
+```
 
-## 11. Penyimpanan Model
+Instal dependency:
 
-Model yang telah dipilih disiapkan untuk digunakan dalam layanan API. Penyimpanan model dilakukan menggunakan Joblib agar model yang telah dilatih dapat dimuat kembali tanpa harus mengulang seluruh proses pelatihan.
+```bash
+pip install fastapi uvicorn pydantic pandas scikit-learn joblib
+```
 
-File model dan hasil eksperimen disimpan dalam direktori hasil atau direktori terkait sesuai struktur repository.
+Jalankan layanan dari direktori utama repository:
 
-## 12. Integrasi FastAPI
+```bash
+uvicorn main:app --app-dir machine-learning/api --reload --host 127.0.0.1 --port 8002
+```
 
-FastAPI digunakan sebagai layanan API untuk menghubungkan model Machine Learning dengan Backend Matchamazu.
+Dokumentasi Swagger tersedia di:
 
-Layanan ini berfungsi menerima data pesanan dari Backend, memproses informasi menggunakan model yang telah disimpan, kemudian mengembalikan hasil prediksi total transaksi.
+`http://127.0.0.1:8002/docs`
 
-Pengujian layanan API dilakukan melalui Swagger untuk memastikan endpoint dapat menerima permintaan dan memberikan respons sesuai format yang diharapkan.
+Atur variabel `ML_API_URL` pada `backend/.env` ke:
 
-## 13. Integrasi dengan Backend Matchamazu
+`http://127.0.0.1:8002`
 
-Model Machine Learning yang dikembangkan telah berhasil diintegrasikan dengan Backend Matchamazu.
+agar Backend dapat meneruskan permintaan prediksi ke layanan ini.
 
-Melalui integrasi tersebut, Backend dapat mengirimkan informasi detail pesanan ke layanan FastAPI dan menerima hasil prediksi total transaksi.
+## 6. Struktur Folder
 
-Integrasi ini menjadi bagian dari penerapan model Machine Learning ke dalam sistem pengelolaan pesanan Matchamazu.
+```text
+machine-learning/
+├── api/
+│   └── main.py
+├── dataset/
+│   └── Dataset Matchamazu.xlsx
+├── hasil/
+│   ├── dataset_fitur_detail.xlsx
+│   ├── model_terbaik_matchamazu.joblib
+│   ├── pemilihan_model_terbaik.xlsx
+│   ├── perbandingan_model_fitur_detail_valid.xlsx
+│   └── ringkasan_hasil_eksperimen.md
+├── notebooks/
+│   └── ...
+└── README.md
+```
 
+## 7. Tools dan Teknologi
 
-## 15. Teknologi dan Tools
+- **Python:** bahasa pemrograman untuk pengembangan model.
+- **Pandas:** pengolahan dan manipulasi data.
+- **NumPy:** operasi komputasi numerik.
+- **Scikit-learn:** pengembangan dan evaluasi algoritma Machine Learning.
+- **Matplotlib:** visualisasi hasil eksperimen.
+- **Joblib:** penyimpanan dan pemuatan model.
+- **FastAPI:** pembuatan layanan API untuk model Machine Learning.
+- **Uvicorn:** menjalankan aplikasi FastAPI.
+- **Google Colab:** lingkungan eksperimen dan pengembangan.
+- **Git dan GitHub:** pengelolaan kode dan dokumentasi proyek.
 
-Teknologi dan tools yang digunakan dalam pengembangan Machine Learning meliputi:
+## 8. Keterbatasan dan Pengembangan Lanjutan
 
-- Python– Bahasa pemrograman untuk pengolahan data dan pengembangan model.
-- Pandas – Pengolahan dan manipulasi data.
-- NumPy – Operasi numerik.
-- Scikit-learn – Pengembangan dan evaluasi algoritma Machine Learning.
-- Joblib– Penyimpanan dan pemuatan model.
-- FastAPI – Pembuatan layanan API untuk model Machine Learning.
-- Uvicorn – Menjalankan aplikasi FastAPI.
-- Swagger UI – Pengujian endpoint API.
-- Git dan GitHub – Pengelolaan kode dan dokumentasi proyek.
-- Visual Studio Code – Lingkungan pengembangan.
+- Hasil prediksi merupakan estimasi, bukan pengganti nilai transaksi aktual.
+- Performa model bergantung pada kualitas dan pola data yang digunakan saat training.
+- Sumber dan ketersediaan setiap fitur pada saat pesanan baru dibuat perlu divalidasi agar tidak terjadi perbedaan antara fitur training dan fitur prediksi.
+- Model perlu diuji secara berkala menggunakan data baru sebelum dijadikan dasar keputusan operasional.
 
-## 16. Keterbatasan Model
+## 9. Penanggung Jawab
 
-Model Machine Learning dikembangkan berdasarkan karakteristik dataset transaksi Matchamazu yang tersedia. Oleh karena itu, performa model bergantung pada kualitas, kelengkapan, dan pola data yang digunakan selama proses pelatihan.
-
-Hasil prediksi merupakan estimasi total transaksi dan tidak selalu sama dengan nilai transaksi aktual. Model juga masih memerlukan pengujian lebih lanjut apabila digunakan pada pesanan dengan karakteristik yang berbeda dari data pelatihan.
-
-## 17. Kesimpulan
-
-Pengembangan Machine Learning pada Capstone Matchamazu telah melalui proses pemeriksaan dan persiapan data, eksplorasi, pengembangan fitur, perbandingan algoritma, evaluasi, dan validasi model.
-
-Model yang dipilih kemudian disiapkan melalui FastAPI dan berhasil diintegrasikan dengan Backend Matchamazu. Dengan demikian, layanan Machine Learning dapat digunakan sebagai bagian dari sistem pengelolaan pesanan untuk menghasilkan estimasi total nilai transaksi berdasarkan detail pesanan pelanggan.
+- **Nama:** Suci
+- **Divisi:** Machine Learning
+- **Proyek:** Matchamazu
+- **Fokus:** Persiapan data, feature engineering, pengembangan dan evaluasi model, serta integrasi layanan prediksi.
