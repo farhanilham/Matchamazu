@@ -131,54 +131,28 @@ Nilai pada contoh response hanya ilustrasi format, bukan hasil prediksi aktual u
 
 ## 5. Menjalankan Layanan Prediksi
 
-Pastikan Python dan dependency berikut tersedia di lingkungan pengembangan:
 
-- FastAPI
-- Uvicorn
-- Pydantic
-- Pandas
-- Scikit-learn
-- Joblib
-
-Dari direktori utama repository, buat virtual environment:
+Dari direktori utama repository, jalankan:
 
 ```bash
-python -m venv .venv
-```
+cd machine-learning
 
-Aktifkan pada macOS/Linux:
-
-```bash
+python3 -m venv .venv
 source .venv/bin/activate
+
+python3 -m pip install fastapi uvicorn pydantic pandas scikit-learn joblib
+
+python3 -m uvicorn main:app --app-dir api --reload --host 127.0.0.1 --port 8002
 ```
 
-Aktifkan pada Windows:
-
-```powershell
-.venv\Scripts\activate
-```
-
-Instal dependency:
-
-```bash
-pip install fastapi uvicorn pydantic pandas scikit-learn joblib
-```
-
-Jalankan layanan dari direktori utama repository:
-
-```bash
-uvicorn main:app --app-dir machine-learning/api --reload --host 127.0.0.1 --port 8002
-```
-
-Dokumentasi Swagger tersedia di:
+Dokumentasi API tersedia di:
 
 `http://127.0.0.1:8002/docs`
 
-Atur variabel `ML_API_URL` pada `backend/.env` ke:
+Atur `ML_API_URL` pada `backend/.env` menjadi:
 
 `http://127.0.0.1:8002`
 
-agar Backend dapat meneruskan permintaan prediksi ke layanan ini.
 
 ## 6. Struktur Folder
 

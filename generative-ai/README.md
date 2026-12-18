@@ -147,7 +147,7 @@ KILAU_JANGKAU_TOKEN=isi_token_api
 DB_HOST=localhost
 DB_USER=root
 DB_PASSWORD=password_database
-DB_NAME=matchamazu
+DB_NAME=matchamazu_db
 DB_PORT=3306
 ```
 
