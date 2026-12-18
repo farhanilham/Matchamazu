@@ -8,10 +8,14 @@ from data_penjualan import ringkasan_penjualan
 from hasil_analisis import HASIL_ANALISIS
 
 
-load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "..", "backend", ".env"), override=True)
+load_dotenv(
+    dotenv_path=os.path.join(os.path.dirname(__file__), "..", "backend", ".env"),
+    override=True
+)
+
 KILAU_TOKEN = os.getenv("KILAU_JANGKAU_TOKEN")
-ENDPOINT = "https://kilau.jangkau.online/v1/chat/completions"
-MODEL = "deepseek/deepseek-v4.1-flash:uncensored"
+ENDPOINT = "https://ai-kilau.jangkau.online/v1/chat/completions"
+MODEL = "deepseek/free-v4.1-flash:uncensored"
 
 MAKS_COBA = 2
 TIMEOUT = 60
@@ -88,7 +92,11 @@ PERTANYAAN PEMILIK:
 
         except requests.exceptions.HTTPError as e:
             status = e.response.status_code if e.response is not None else "tidak diketahui"
+
             print(f"Percobaan {percobaan} gagal: HTTP {status}")
+
+            if e.response is not None:
+                print("Detail respons Kilau:", e.response.text[:1000])
 
             if status in (400, 401, 403, 404):
                 break

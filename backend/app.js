@@ -391,7 +391,8 @@ app.delete(
 // API PESANAN
 // ======================================
 
-// Menampilkan pesanan
+
+// Menampilkan pesanan beserta detail produk
 // Admin: seluruh pesanan
 // Kasir: pesanan miliknya sendiri
 app.get(
@@ -408,9 +409,23 @@ app.get(
           orders.status,
           orders.created_at,
           orders.tingkat,
-          orders.metode_pembayaran
+          orders.metode_pembayaran,
+
+          order_details.id AS detail_id,
+          order_details.product_id,
+          products.name AS product_name,
+          order_details.quantity,
+          order_details.price,
+          order_details.tambahan
+
         FROM orders
         JOIN users ON orders.user_id = users.id
+
+        LEFT JOIN order_details
+          ON orders.id = order_details.order_id
+
+        LEFT JOIN products
+          ON order_details.product_id = products.id
       `;
 
       let values = [];
@@ -420,15 +435,51 @@ app.get(
         values.push(req.user.id);
       }
 
-      sql += ' ORDER BY orders.created_at DESC';
+      sql += `
+        ORDER BY orders.created_at DESC, order_details.id ASC
+      `;
 
       const results = await query(sql, values);
+
+      // Menggabungkan baris detail menjadi satu transaksi
+      const orderMap = new Map();
+
+      for (const row of results) {
+        if (!orderMap.has(row.id)) {
+          orderMap.set(row.id, {
+            id: row.id,
+            user_id: row.user_id,
+            cashier_name: row.cashier_name,
+            total_price: row.total_price,
+            status: row.status,
+            created_at: row.created_at,
+            tingkat: row.tingkat,
+            metode_pembayaran: row.metode_pembayaran,
+            items: [],
+          });
+        }
+
+        // Masukkan detail produk jika tersedia
+        if (row.detail_id !== null) {
+          orderMap.get(row.id).items.push({
+            detail_id: row.detail_id,
+            product_id: row.product_id,
+            product_name: row.product_name || 'Produk tidak tersedia',
+            quantity: Number(row.quantity),
+            price: Number(row.price),
+            tambahan: row.tambahan,
+          });
+        }
+      }
+
+      const orders = Array.from(orderMap.values());
 
       return res.status(200).json({
         success: true,
         message: 'Data pesanan berhasil diambil',
-        data: results,
+        data: orders,
       });
+
     } catch (err) {
       console.error('Gagal mengambil pesanan:', err);
 
@@ -1289,7 +1340,8 @@ app.delete(
   }
 );
 
-// Endpoint Tanya AI (Generative AI)
+
+ // Endpoint Tanya AI (Generative AI)
 app.post(
   '/api/tanya-ai',
   authenticateToken,
@@ -1325,7 +1377,9 @@ app.post(
       return res.status(200).json({
         success: true,
         jawaban: hasil.jawaban,
+        grafik: hasil.grafik || null,
       });
+
     } catch (err) {
       console.error('Gagal memproses Tanya AI:', err.message);
 
@@ -1336,6 +1390,7 @@ app.post(
     }
   }
 );
+
 
 // Endpoint utama
 app.get('/', (req, res) => {
