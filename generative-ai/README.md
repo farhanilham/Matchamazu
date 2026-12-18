@@ -2,6 +2,7 @@
 
 Folder ini berisi pengembangan fitur **Tanya AI**, yaitu fitur yang membantu pemilik Matchamazu memahami kondisi bisnis dan penjualan berdasarkan dataset yang disediakan oleh tim Data Science.
 
+
 ## 1. Teknologi yang Digunakan
 
 | Teknologi | Kegunaan |
