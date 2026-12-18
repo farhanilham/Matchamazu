@@ -2,7 +2,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: 'http://localhost:3000/api',
+  baseURL: "https://matchamazu-production.up.railway.app/api",
 });
 
 // Otomatis menyertakan token login pada setiap request
