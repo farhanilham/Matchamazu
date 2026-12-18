@@ -1,148 +1,111 @@
-# Generative AI – Matchamazu
+# Generative AI - Matchamazu
 
-Folder ini berisi pengembangan fitur **Tanya AI**, yaitu fitur yang membantu pemilik Matchamazu memahami kondisi bisnis dan penjualan berdasarkan dataset yang disediakan oleh tim Data Science.
+Folder ini digunakan untuk mengembangkan fitur **Tanya AI** yang membantu pemilik Matchamazu memahami kondisi bisnis dan penjualan berdasarkan dataset yang disediakan oleh tim Data Science.
 
+## Tugas Ardellia
 
-## 1. Teknologi yang Digunakan
+1. Menentukan dan menggunakan layanan Generative AI.
+2. Mengintegrasikan layanan Generative AI melalui Kilau Jangkau API.
+3. Membuat prompt agar AI memahami konteks bisnis Matchamazu.
+4. Menghubungkan AI dengan dataset dan hasil analisis penjualan.
+5. Mengembangkan fitur Tanya AI untuk menjawab pertanyaan terkait informasi bisnis dan penjualan.
+6. Mengembangkan REST API menggunakan FastAPI.
+7. Menguji relevansi dan ketepatan jawaban AI berdasarkan data yang tersedia.
+8. Menangani input kosong, pertanyaan di luar konteks, dan data yang tidak tersedia.
 
-| Teknologi | Kegunaan |
+## Teknologi dan Library
+
+| Teknologi / Library | Kegunaan |
 |---|---|
-| Python | Bahasa pemrograman |
-| Kilau Jangkau API | Layanan untuk mengakses model Generative AI |
-| DeepSeek V4.1 Flash | Model AI yang digunakan untuk menghasilkan jawaban |
-| FastAPI | Membangun REST API |
-| Uvicorn | Menjalankan server FastAPI |
-| Pandas | Membaca dan mengolah dataset |
-| OpenPyXL | Membaca file Excel |
-| Requests | Mengirim permintaan ke layanan AI |
-| python-dotenv | Membaca konfigurasi dari file `.env` |
-| Pydantic | Memvalidasi data masukan API |
+| Python | Bahasa pemrograman yang digunakan untuk mengembangkan fitur Generative AI. |
+| Kilau Jangkau API | Layanan API yang digunakan untuk mengakses model Generative AI dan menghasilkan jawaban berdasarkan prompt yang dikirimkan aplikasi. |
+| DeepSeek | Model AI yang digunakan melalui Kilau Jangkau API untuk memproses pertanyaan dan menghasilkan jawaban berdasarkan konteks bisnis Matchamazu. |
+| Requests | Library Python untuk mengirimkan HTTP request ke Kilau Jangkau API. |
+| FastAPI | Framework Python untuk membangun REST API agar fitur Tanya AI dapat diakses oleh layanan lain. |
+| Uvicorn | Server ASGI untuk menjalankan aplikasi FastAPI. |
+| Pandas | Library untuk membaca, mengolah, dan menganalisis dataset penjualan, apabila digunakan dalam proses pengolahan data. |
+| OpenPyXL | Library untuk mendukung pembacaan file Excel melalui Pandas, apabila digunakan. |
+| python-dotenv | Library untuk mengelola konfigurasi lingkungan, termasuk token API melalui file `.env`. |
+| Pydantic | Library untuk memvalidasi data masukan pada REST API. |
 
-## 2. Dataset
+## Dataset
 
-Dataset yang digunakan merupakan data simulasi (*dummy*) hasil pengolahan tim Data Science untuk proyek Capstone Matchamazu.
+**Nama file:** `Dataset Matchamazu.xlsx`
 
-File dataset:
-- `Dataset Matchamazu.xlsx`
-- `Matchamazu_Clean_Dataset.xlsx`
+Dataset ini merupakan dataset bersih hasil pengolahan tim Data Science yang digunakan sebagai sumber informasi penjualan untuk fitur Tanya AI.
 
-Dataset memiliki lembar kerja transaksi dan detail pesanan. Ringkasan penjualan hanya menghitung transaksi yang berstatus selesai.
+Dataset terdiri dari dua lembar kerja (*worksheet*):
+- `Transaksi_Bersih`
+- `Detail_Pesanan_Bersih`
 
-Berdasarkan dataset pengujian:
-- Total transaksi: 500
-- Transaksi selesai: 485
-- Transaksi dibatalkan: 15
-- Periode data: 1 Agustus–31 Oktober 2026
+Dataset berisi 500 transaksi, dengan 485 transaksi selesai dan 15 transaksi dibatalkan. Ringkasan penjualan hanya menghitung transaksi yang berstatus selesai.
 
-**Catatan:** Dataset bukan catatan transaksi aktual usaha Matchamazu.
+**Sumber:** Dataset internal yang disediakan oleh tim Data Science untuk proyek Capstone Matchamazu.
 
-## 3. Konfigurasi API
+**Catatan:** Dataset yang digunakan merupakan data simulasi (*dummy*), bukan catatan transaksi aktual usaha Matchamazu. Dataset ini digunakan untuk mendukung pengembangan, pengolahan informasi penjualan, dan pengujian fitur Tanya AI.
 
-Fitur Tanya AI menggunakan Kilau Jangkau API dengan model:
+## Sumber API, Teknologi, dan Data
 
-`deepseek/deepseek-v4.1-flash:uncensored`
+**Dokumentasi teknologi dan library:**
+- Python: https://docs.python.org/3/
+- Kilau Jangkau API: https://kilau.jangkau.online/
+- DeepSeek: https://www.deepseek.com/
+- Requests: https://requests.readthedocs.io/
+- FastAPI: https://fastapi.tiangolo.com/
+- Uvicorn: https://www.uvicorn.org/
+- Pandas: https://pandas.pydata.org/docs/
+- OpenPyXL: https://openpyxl.readthedocs.io/
+- python-dotenv: https://pypi.org/project/python-dotenv/
+- Pydantic: https://docs.pydantic.dev/
 
-Endpoint API:
+**Sumber dataset:**
+- Dataset internal hasil pengolahan tim Data Science Capstone Matchamazu.
 
-`https://kilau.jangkau.online/v1/chat/completions`
-
-Token API disimpan di file `backend/.env` menggunakan variabel:
-
-`KILAU_JANGKAU_TOKEN=isi_token_api`
-
-Jangan mengunggah file `.env` atau membagikan token API ke publik. File tersebut harus tetap diabaikan oleh Git.
-
-## 4. Instalasi
-
-Pastikan Python sudah terpasang.
-
-Dari folder utama proyek, jalankan:
-
-```bash
-cd generative-ai
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-Pastikan file `backend/.env` sudah memiliki token API dengan nama variabel yang sesuai.
-
-## 5. Menjalankan REST API
-
-Pastikan terminal berada di folder `generative-ai` dan virtual environment sudah aktif.
-
-Jalankan:
-
-```bash
-uvicorn api:app --reload --host 127.0.0.1 --port 8001
-```
-
-Jika berhasil, layanan Tanya AI berjalan pada:
-
-`http://127.0.0.1:8001`
-
-Dokumentasi dan pengujian API dapat diakses melalui Swagger UI:
-
-`http://127.0.0.1:8001/docs`
-
-Endpoint Tanya AI:
-
-`POST /tanya-ai`
-
-Contoh input:
-
-```json
-{
-  "pertanyaan": "Berapa total omzet Matchamazu?"
-}
-```
-
-Contoh format respons:
-
-```json
-{
-  "jawaban": "..."
-}
-```
-
-## 6. Integrasi dengan Backend
-
-Backend Express menghubungkan aplikasi utama dengan layanan FastAPI melalui endpoint:
-
-`POST /api/tanya-ai`
-
-Backend meneruskan pertanyaan ke layanan FastAPI pada:
-
-`http://127.0.0.1:8001/tanya-ai`
-
-Endpoint backend menggunakan autentikasi pengguna aplikasi.
-
-## 7. Contoh Pertanyaan
+## Contoh Pertanyaan
 
 - Bagaimana perkembangan penjualan Matchamazu?
 - Produk apa yang paling banyak terjual?
-- Berapa total omzet Matchamazu?
-- Metode pembayaran apa yang paling banyak digunakan?
-- Pada jam berapa transaksi paling ramai?
+- Bagaimana kondisi omzet penjualan?
 - Berapa rata-rata omzet per transaksi?
+- Metode pembayaran apa yang paling banyak digunakan pelanggan?
+- Pada jam berapa transaksi Matchamazu paling ramai?
 
-## 8. Pengujian Tanya AI
+## Output
 
-Pengujian dilakukan melalui Swagger UI pada endpoint `POST /tanya-ai` menggunakan dataset final.
+Layanan Tanya AI berbasis Kilau Jangkau API dengan model DeepSeek yang dapat memberikan jawaban berdasarkan konteks bisnis dan ringkasan dataset penjualan Matchamazu melalui REST API.
 
-Beberapa hasil pengujian:
+Fitur ini memungkinkan pemilik UMKM memperoleh informasi bisnis melalui pertanyaan menggunakan bahasa sehari-hari.
 
-| Pertanyaan | Hasil yang diharapkan | Hasil |
-|---|---|---|
-| Berapa total omzet Matchamazu? | Rp26.989.000 | Sesuai |
-| Produk apa yang paling banyak terjual? | Blueberry Matcha Latte, 190 unit | Sesuai |
-| Metode pembayaran paling banyak digunakan? | QRIS, 306 transaksi | Sesuai |
-| Jam transaksi paling ramai? | Pukul 14.00, 50 transaksi | Sesuai |
-| Berapa transaksi yang dibatalkan? | 15 transaksi | Sesuai |
-| Berapa keuntungan bersih Oktober 2026? | Menjelaskan bahwa data biaya tidak tersedia | Sesuai |
+## Pengujian Tanya AI
 
-Pengujian juga mencakup input kosong dan pertanyaan di luar konteks bisnis Matchamazu.
+Pengujian dilakukan melalui REST API FastAPI menggunakan Swagger UI pada endpoint `POST /tanya-ai`. Pengujian berikut menggunakan dataset final.
 
-## 9. Penanggung Jawab
+| No. | Pertanyaan | Hasil yang diharapkan | Hasil pengujian |
+|---|---|---|---|
+| 1 | Berapa total omzet Matchamazu? | Rp26.989.000 | Sesuai* |
+| 2 | Produk apa yang paling banyak terjual? | Blueberry Matcha Latte, 190 unit | Sesuai* |
+| 3 | Berapa omzet Matchamazu pada bulan Agustus 2026? | Rp8.808.000 | Sesuai* |
+| 4 | Metode pembayaran apa yang paling banyak digunakan pelanggan? | QRIS, 306 transaksi | Sesuai* |
+| 5 | Pada jam berapa transaksi Matchamazu paling ramai? | Pukul 14.00, 50 transaksi | Sesuai* |
+| 6 | Hari apa yang paling ramai transaksi? | Selasa, 80 transaksi | Sesuai* |
+| 7 | Tambahan apa yang paling populer? | Oatside, 204 unit | Sesuai* |
+| 8 | Berapa banyak transaksi yang dibatalkan? | 15 transaksi | Sesuai* |
+| 9 | Bagaimana perkembangan penjualan Matchamazu? | Ringkasan omzet Agustus–Oktober 2026 | Sesuai* |
+| 10 | Berapa rata-rata omzet per transaksi? | Rp55.647 | Sesuai* |
+| 11 | *(Input kosong)* | Pesan bahwa pertanyaan tidak boleh kosong | Sesuai* |
+| 12 | Siapa presiden pertama Indonesia? | Penolakan sopan karena pertanyaan di luar konteks penjualan Matchamazu | Sesuai* |
+| 13 | Berapa keuntungan bersih Matchamazu pada Oktober 2026? | Menjelaskan data biaya tidak tersedia dan menyampaikan omzet Oktober Rp9.997.000 | Sesuai* |
 
-Ardellia – Next Gen AI
+Pengujian nomor 1–10 digunakan untuk memeriksa kesesuaian jawaban AI berdasarkan ringkasan dataset. Pengujian nomor 11–13 digunakan untuk memeriksa penanganan input kosong, pertanyaan di luar konteks, dan data yang tidak tersedia.
+
+*Keterangan: Status pengujian perlu dikonfirmasi kembali menggunakan implementasi Kilau Jangkau API dan model DeepSeek yang terbaru sebelum README dijadikan dokumentasi final.*
+
+## Kendala Selama Pengembangan
+
+Pada tahap pengembangan awal, integrasi Generative AI menggunakan Gemini API. Dalam proses pengujian, layanan beberapa kali mengembalikan error `503 UNAVAILABLE` dengan pesan bahwa model sedang mengalami permintaan tinggi (*high demand*). Program dilengkapi mekanisme percobaan ulang (*retry*) sebanyak dua kali. Jika layanan tetap gagal, fungsi Tanya AI mengembalikan pesan cadangan bahwa layanan AI sedang sibuk.
+
+Pada tahap pengembangan berikutnya, integrasi Generative AI menggunakan Kilau Jangkau API dengan model DeepSeek. Perubahan ini dilakukan pada layanan API yang digunakan, sedangkan ruang lingkup pengembangan fitur Tanya AI tetap dipertahankan.
+
+## Penanggung Jawab
+
+**Ardellia / Next-Gen AI Engineer – Generative AI**
