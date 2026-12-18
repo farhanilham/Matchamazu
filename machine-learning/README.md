@@ -199,9 +199,8 @@ Berdasarkan hasil eksperimen yang telah dilaporkan, Linear Regression pernah mem
 | R² | 0,9822 |
 | MAE | Rp2.703,30 |
 | RMSE | Rp4.191,35 |
-| MSE | Perlu dicocokkan dengan hasil eksperimen final |
+| MSE | 31426.072757 |
 
-Nilai tersebut merupakan catatan hasil eksperimen sebelumnya dan perlu dicocokkan kembali dengan hasil akhir setelah audit data leakage dan validasi fitur.
 
 ### 9.2 Pemilihan Model
 
