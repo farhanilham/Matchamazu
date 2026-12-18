@@ -1,11 +1,33 @@
+
+# Node.js
 node_modules/
 **/node_modules/
 dist/
+**/dist/
+
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# macOS
 .DS_Store
+
+# Database backup
 matchamazu_backup.sql
+*.sql
+
 # Python
 __pycache__/
 *.py[cod]
 .venv/
 venv/
+*.egg-info/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE
+.vscode/
+.idea/
