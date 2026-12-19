@@ -6,31 +6,18 @@ const cors = require('cors');
 const jwt = require('jsonwebtoken');
 
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
+const { v2: cloudinary } = require('cloudinary');
 
 const app = express();
-// Konfigurasi upload gambar produk
-const uploadDir = path.join(__dirname, 'uploads');
 
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const uniqueName =
-      Date.now() + '-' + Math.round(Math.random() * 1e9);
-
-    cb(
-      null,
-      uniqueName + path.extname(file.originalname).toLowerCase()
-    );
-  },
+cloudinary.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
 });
+
+// Konfigurasi upload gambar menggunakan memory storage
+const storage = multer.memoryStorage();
 
 const upload = multer({
   storage,
@@ -51,14 +38,34 @@ const upload = multer({
     }
   },
 });
+
+// Helper untuk upload gambar ke Cloudinary
+function uploadToCloudinary(fileBuffer) {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: 'matchamazu/products',
+        resource_type: 'image',
+      },
+      (error, result) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve(result.secure_url);
+        }
+      }
+    );
+
+    stream.end(fileBuffer);
+  });
+}
 const db = require('./db');
 const authRoutes = require('./auth');
+
 
 // Middleware utama
 app.use(cors());
 app.use(express.json());
-// Mengakses gambar produk dari folder uploads
-app.use('/uploads', express.static(uploadDir));
 
 // Pastikan JWT_SECRET tersedia
 if (!process.env.JWT_SECRET) {
@@ -169,8 +176,8 @@ app.post(
       }
 
       const image = req.file
-        ? `/uploads/${req.file.filename}`
-        : null;
+  ? await uploadToCloudinary(req.file.buffer)
+  : null;
 
       const result = await query(
         `INSERT INTO products
@@ -253,8 +260,8 @@ app.put(
       // Gunakan foto baru jika diunggah,
       // jika tidak, pertahankan foto lama
       const image = req.file
-        ? `/uploads/${req.file.filename}`
-        : products[0].image;
+  ? await uploadToCloudinary(req.file.buffer)
+  : products[0].image;
 
       await query(
         `UPDATE products
