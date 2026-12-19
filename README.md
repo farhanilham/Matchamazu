@@ -181,13 +181,16 @@ Pastikan `ML_API_URL` pada konfigurasi backend mengarah ke:
 
 ## 8. Alur Integrasi Sistem
 
-1. Pengguna berinteraksi dengan aplikasi melalui frontend React.
-2. Frontend mengirimkan permintaan ke backend Express melalui REST API.
-3. Backend memproses autentikasi, transaksi, produk, dan data melalui MySQL.
-4. Untuk fitur Tanya AI, backend meneruskan pertanyaan ke layanan Generative AI.
-5. Layanan Generative AI mengambil ringkasan data penjualan dan mengakses model AI melalui Kilau Jangkau API.
-6. Untuk prediksi transaksi, backend meneruskan data pesanan ke layanan Machine Learning.
-7. Hasil pemrosesan dikembalikan melalui backend untuk ditampilkan pada frontend.
+MATCHAMAZU mengintegrasikan beberapa komponen untuk mendukung proses pengelolaan pesanan dan analisis bisnis.
+
+1. Pengguna berinteraksi dengan aplikasi melalui Frontend berbasis React.
+2. Frontend mengirimkan permintaan terkait autentikasi, produk, dan transaksi ke Backend Express melalui REST API.
+3. Backend memproses permintaan, mengelola autentikasi, dan menyimpan data transaksi serta produk ke database MySQL.
+4. Untuk fitur **Tanya AI**, Frontend mengirimkan pertanyaan ke layanan Generative AI melalui API yang telah dikonfigurasi.
+5. Layanan Generative AI memproses pertanyaan dan memanfaatkan data penjualan serta Kilau Jangkau API untuk menghasilkan jawaban dan insight bisnis.
+6. Untuk fitur **Prediksi Transaksi**, Backend mengirimkan detail pesanan ke layanan Machine Learning setelah transaksi berhasil disimpan.
+7. Layanan Machine Learning memproses data pesanan menggunakan model regresi dan mengembalikan estimasi total transaksi kepada Backend.
+8. Hasil pemrosesan ditampilkan melalui Frontend sesuai respons dari layanan terkait.
 
 ## 9. Dokumentasi Tambahan
 
