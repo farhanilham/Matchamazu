@@ -12,7 +12,7 @@ import {
   Tooltip,
 } from "recharts";
 import "./App.css";
-import api from "./services/api";
+import api, { aiApi } from './services/api';
 
 function formatRupiah(number) {
   return "Rp " + Number(number || 0).toLocaleString("id-ID");
@@ -72,7 +72,7 @@ function App() {
   const [aiMessages, setAiMessages] = useState([
     {
       role: "assistant",
-      text: "Halo! Aku Matcha AI. Kamu bisa bertanya tentang penjualan, produk terlaris, dan performa toko. Untuk saat ini, jawaban masih berupa demo frontend.",
+      text: "Halo! Aku Matcha AI. Kamu bisa bertanya tentang penjualan, produk terlaris, dan performa toko.",
     },
   ]);
   const [analyticsRange, setAnalyticsRange] = useState("7 hari");
@@ -435,9 +435,9 @@ function App() {
     setAiLoading(true);
 
     try {
-      const response = await api.post("/tanya-ai", {
-        pertanyaan: question,
-      });
+      const response = await aiApi.post("/tanya-ai", {
+  pertanyaan: question,
+});
 
       setAiMessages((current) => [
         ...current,
