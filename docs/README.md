@@ -1,21 +1,21 @@
+# Dokumentasi Proyek MATCHAMAZU
 
-# Dokumentasi Proyek Matchamazu
-
-Folder ini digunakan untuk menyimpan dokumentasi selama proses pengembangan aplikasi pengelolaan pesanan UMKM Matchamazu.
+Folder ini berisi kumpulan dokumentasi yang mendukung proses perencanaan, perancangan, pengembangan, pengujian, dan pemeliharaan aplikasi pengelolaan pesanan UMKM MATCHAMAZU.
 
 ## Isi Dokumentasi
 
-1. Project Plan
-2. Dokumentasi kebutuhan sistem
-3. Rancangan UI/UX dan alur aplikasi
-4. Dokumentasi database dan REST API
-5. Dokumentasi pengolahan dan analisis data
-6. Dokumentasi model Machine Learning
-7. Dokumentasi integrasi Generative AI
-8. Hasil pengujian aplikasi
-9. Panduan penggunaan aplikasi
+Dokumentasi proyek mencakup:
+
+1. **Project Plan** – Perencanaan proyek, ruang lingkup, dan pembagian tugas tim.
+2. **Analisis Kebutuhan Sistem** – Kebutuhan fungsional dan nonfungsional aplikasi.
+3. **Rancangan UI/UX** – Desain antarmuka dan alur penggunaan aplikasi.
+4. **Database dan REST API** – Struktur database serta dokumentasi komunikasi antarlayanan.
+5. **Data Science** – Dokumentasi pengolahan, eksplorasi, dan analisis data.
+6. **Machine Learning** – Dokumentasi pengembangan, evaluasi, dan integrasi model prediksi.
+7. **Generative AI** – Dokumentasi pengembangan dan integrasi fitur Tanya AI.
+8. **Pengujian Aplikasi** – Dokumentasi hasil pengujian dan evaluasi sistem.
+9. **Panduan Penggunaan** – Petunjuk penggunaan fitur aplikasi.
 
 ## Penanggung Jawab
 
-Seluruh anggota tim Matchamazu.
-
+Seluruh anggota tim pengembang MATCHAMAZU bertanggung jawab dalam penyusunan dan pemeliharaan dokumentasi sesuai bidang tugas masing-masing.

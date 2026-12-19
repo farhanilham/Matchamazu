@@ -26,16 +26,16 @@ Aplikasi ini terintegrasi dengan backend melalui REST API untuk mendukung proses
 
 ### 3.1 Authentication & User Management
 
-Menyediakan mekanisme autentikasi untuk membedakan hak akses pengguna Admin dan Kasir.
+Menyediakan mekanisme autentikasi untuk membedakan hak akses Admin dan Kasir.
 
 Fitur yang dikembangkan:
 - Login menggunakan email dan password.
-- Pendaftaran akun Kasir.
-- Pengelolaan sesi login menggunakan token.
-- Penyimpanan informasi pengguna pada local storage.
+- Pendaftaran akun Kasir secara mandiri.
+- Pembuatan akun Kasir oleh Admin melalui form pengelolaan akun.
+- Penyimpanan token autentikasi dan informasi pengguna menggunakan local storage.
 - Verifikasi sesi pengguna melalui backend.
 - Logout dan penghapusan sesi pengguna.
-- Pengelolaan akun Kasir oleh Admin.
+- Pengaturan hak akses berdasarkan role pengguna.
 
 ### 3.2 Point of Sale (POS) – Kasir
 
@@ -43,29 +43,30 @@ Menyediakan antarmuka transaksi untuk membantu proses pencatatan penjualan.
 
 Fitur yang dikembangkan:
 - Menampilkan daftar produk dari database.
-- Menampilkan harga, stok, dan gambar produk.
-- Pencarian produk.
-- Filter produk berdasarkan kategori.
+- Menampilkan nama, harga, stok, dan gambar produk.
+- Pencarian produk berdasarkan nama.
 - Menambahkan produk ke keranjang.
 - Mengubah jumlah produk dalam keranjang.
+- Menghapus produk dari keranjang.
 - Validasi jumlah pesanan berdasarkan ketersediaan stok.
-- Memilih metode pembayaran.
-- Menghitung total transaksi.
-- Menyimpan transaksi melalui backend.
+- Memilih metode pembayaran Cash atau QRIS.
+- Menghitung subtotal dan total pembayaran.
+- Mengirim transaksi ke backend melalui REST API.
+- Memperbarui stok setelah transaksi berhasil.
 
 ### 3.3 Product Catalog Management
 
-Menyediakan antarmuka untuk pengelolaan katalog produk.
+Menyediakan antarmuka untuk pengelolaan katalog produk oleh Admin.
 
 Fitur yang dikembangkan:
-- Menampilkan data produk.
+- Menampilkan daftar produk.
 - Menambahkan produk baru.
 - Mengubah informasi produk.
 - Menghapus atau mengarsipkan produk.
 - Mengelola nama dan deskripsi produk.
 - Mengatur harga dan stok produk.
 - Mengunggah gambar produk.
-- Menampilkan gambar produk pada aplikasi.
+- Menampilkan gambar produk pada katalog.
 
 ### 3.4 Transaction History & Order Management
 
@@ -76,25 +77,26 @@ Fitur yang dikembangkan:
 - Melihat detail transaksi.
 - Memfilter transaksi berdasarkan bulan.
 - Menampilkan informasi produk dalam transaksi.
-- Memperbarui status transaksi.
-- Mendukung pembatalan transaksi melalui backend.
+- Menampilkan nama Kasir, tanggal, status, metode pembayaran, dan total transaksi.
+- Memperbarui status transaksi menjadi selesai atau dibatalkan.
 - Menampilkan riwayat transaksi sesuai hak akses pengguna.
+- Memuat ulang data transaksi dari backend.
 
 ### 3.5 Sales Dashboard & Analytics
 
-Menyediakan dashboard untuk membantu Admin memantau kondisi penjualan.
+Menyediakan halaman analitik untuk membantu Admin memantau kondisi penjualan Matchamazu.
 
 Informasi yang ditampilkan:
-- Total pendapatan dari transaksi selesai.
+- Total pendapatan dari transaksi yang selesai.
 - Jumlah transaksi.
-- Rata-rata nilai transaksi.
+- Rata-rata nilai transaksi selesai.
 - Jumlah produk dalam katalog.
-- Peringkat produk terlaris.
+- Peringkat lima produk terlaris berdasarkan jumlah item terjual.
 - Ringkasan status transaksi.
-- Daftar transaksi terbaru.
+- Daftar delapan transaksi terbaru.
 - Filter periode transaksi berdasarkan bulan.
 
-Visualisasi data dikembangkan menggunakan Recharts untuk membantu penyajian informasi penjualan secara lebih mudah dipahami.
+Data analitik diperoleh dari REST API backend dan diolah pada sisi frontend untuk ditampilkan dalam bentuk ringkasan dan visualisasi sederhana.
 
 ### 3.6 Generative AI – Tanya AI
 
@@ -103,11 +105,23 @@ Menyediakan antarmuka percakapan dengan Matcha AI untuk membantu pengguna memper
 Fitur yang dikembangkan:
 - Mengirim pertanyaan menggunakan bahasa natural.
 - Menampilkan percakapan antara pengguna dan AI.
-- Menghubungkan frontend dengan endpoint Tanya AI pada backend.
+- Menyediakan contoh pertanyaan terkait bisnis dan penjualan.
+- Menghubungkan frontend dengan endpoint Tanya AI melalui API client.
 - Menampilkan jawaban AI dalam format Markdown.
-- Menampilkan grafik dari respons AI jika tersedia.
+- Menampilkan grafik batang berdasarkan data grafik yang dikirim oleh layanan AI.
 - Menampilkan indikator proses ketika AI sedang menghasilkan jawaban.
 - Menampilkan pesan ketika layanan AI mengalami kendala.
+
+### 3.7 Responsive User Interface
+
+Menyediakan antarmuka yang menyesuaikan penggunaan desktop dan perangkat mobile.
+
+Fitur yang dikembangkan:
+- Sidebar navigasi aplikasi.
+- Menu navigasi untuk perangkat mobile.
+- Tampilan keranjang yang dapat dibuka pada perangkat mobile.
+- Penyesuaian tata letak halaman dan komponen aplikasi.
+- Dialog konfirmasi untuk proses logout dan penghapusan produk.
 
 ## 4. Frontend Architecture & Integration
 
@@ -159,55 +173,48 @@ Token autentikasi yang tersimpan pada local storage secara otomatis disertakan p
 
 ```text
 frontend/
-│
 ├── public/
-│   ├── favicon.svg
-│   └── icons.svg
-│
 ├── src/
 │   ├── assets/
-│   │   ├── hero.png
-│   │   ├── react.svg
-│   │   └── vite.svg
-│   │
 │   ├── services/
 │   │   └── api.js
-│   │
-│   ├── App.jsx
 │   ├── App.css
+│   ├── App.jsx
 │   ├── index.css
 │   └── main.jsx
-│
 ├── .gitignore
 ├── .oxlintrc.json
 ├── index.html
 ├── package.json
 ├── package-lock.json
-├── vite.config.js
-└── README.md
-```
+├── README.md
+└── vite.config.js
 
 ### File Description
 
-| File | Fungsi |
+| File/Folder | Fungsi |
 |---|---|
-| `App.jsx` | Komponen utama aplikasi dan implementasi fitur frontend |
-| `App.css` | Styling komponen dan halaman aplikasi |
-| `index.css` | Styling dasar aplikasi |
-| `main.jsx` | Entry point React untuk merender aplikasi |
-| `services/api.js` | Konfigurasi Axios dan autentikasi request API |
-| `assets/` | Menyimpan aset gambar dan visual aplikasi |
+| `src/App.jsx` | Komponen utama aplikasi dan implementasi fitur frontend |
+| `src/App.css` | Styling komponen dan halaman aplikasi |
+| `src/index.css` | Styling dasar aplikasi |
+| `src/main.jsx` | Entry point React untuk merender aplikasi |
+| `src/services/api.js` | Konfigurasi Axios dan komunikasi dengan backend API |
+| `src/assets/` | Menyimpan aset gambar dan visual aplikasi |
 | `public/` | Menyimpan aset statis |
 | `index.html` | HTML utama aplikasi |
 | `vite.config.js` | Konfigurasi Vite |
 | `package.json` | Informasi project, dependensi, dan scripts |
+| `package-lock.json` | Mengunci versi dependensi |
 | `.gitignore` | Mengatur file yang tidak disertakan dalam version control |
+| `.oxlintrc.json` | Konfigurasi Oxlint untuk pemeriksaan kode |
 
 ## 6. Backend API Integration
 
-Frontend berkomunikasi dengan backend menggunakan REST API.
+Frontend Matchamazu berkomunikasi dengan dua layanan backend menggunakan Axios.
 
-Beberapa endpoint yang digunakan dalam implementasi frontend:
+### 6.1 Main Backend API
+
+Digunakan untuk autentikasi pengguna, pengelolaan produk, transaksi, dan pengambilan data penjualan.
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
@@ -224,7 +231,21 @@ Beberapa endpoint yang digunakan dalam implementasi frontend:
 | POST | `/api/orders` | Menyimpan transaksi |
 | GET | `/api/orders/:id` | Mengambil detail transaksi |
 | PATCH | `/api/orders/:id/status` | Memperbarui status transaksi |
-| POST | `/api/tanya-ai` | Mengirim pertanyaan ke layanan Tanya AI |
+
+### 6.2 Tanya AI API
+
+Digunakan untuk menghubungkan antarmuka percakapan dengan layanan Generative AI.
+
+| Method | Endpoint | Fungsi |
+|---|---|---|
+| POST | `/tanya-ai` | Mengirim pertanyaan dan menerima respons Tanya AI |
+
+### 6.3 API Communication
+
+- Backend utama diakses melalui Axios instance `api`.
+- Layanan Tanya AI diakses melalui Axios instance `aiApi`.
+- Token autentikasi otomatis disertakan pada request backend utama melalui Authorization Bearer.
+- Respons API digunakan untuk memperbarui tampilan dan informasi pada aplikasi.
 
 ## 7. Installation & Setup
 
@@ -281,48 +302,85 @@ npm run lint
 
 ## 8. API Configuration
 
-Konfigurasi komunikasi API terdapat pada:
+Frontend Matchamazu menggunakan Axios untuk menghubungkan aplikasi dengan layanan backend melalui dua konfigurasi API client.
+
+### 8.1 Main Backend API
+
+API utama digunakan untuk mengelola autentikasi pengguna, katalog produk, transaksi, dan data penjualan.
+
+Base URL:
+
+```javascript
+https://matchamazu-production.up.railway.app/api
+```
+
+### 8.2 Tanya AI API
+
+API khusus Tanya AI digunakan untuk mengirim pertanyaan pengguna dan menerima respons dari layanan Generative AI.
+
+Base URL:
+
+```javascript
+https://generous-abundance-production-833e681a.up.railway.app
+```
+
+### 8.3 Authentication Interceptor
+
+API utama menggunakan Axios request interceptor untuk mengambil token autentikasi dari local storage.
+
+Token dikirim secara otomatis melalui header:
+
+```http
+Authorization: Bearer <token>
+```
+
+Interceptor tersebut digunakan untuk mendukung komunikasi dengan endpoint backend yang memerlukan autentikasi.
+
+### 8.4 API Client Location
+
+Seluruh konfigurasi API client disimpan pada:
 
 `src/services/api.js`
 
-Konfigurasi saat ini menggunakan alamat backend lokal:
+File tersebut menyediakan:
+- `api` sebagai Axios instance untuk backend utama.
+- `aiApi` sebagai Axios instance untuk layanan Tanya AI.
 
-```javascript
-const api = axios.create({
-  baseURL: 'http://localhost:3000/api',
-});
-```
-
-Sebelum aplikasi dijalankan pada lingkungan production, alamat tersebut perlu disesuaikan dengan URL backend yang digunakan.
-
-Pastikan backend berjalan dan dapat diakses agar fitur login, katalog produk, transaksi, dashboard, dan Tanya AI dapat berkomunikasi dengan server.
+Konfigurasi URL dapat disesuaikan apabila alamat layanan backend berubah.
 
 ## 9. Development Responsibilities
 
-**Zhafarina – Full Stack Developer (Frontend)**
+**Zhafarina – Frontend Developer**
 
-Tanggung jawab pengembangan:
+Bertanggung jawab dalam pengembangan antarmuka dan integrasi frontend aplikasi Matchamazu.
+
+Ruang lingkup pekerjaan:
 - Merancang dan mengembangkan antarmuka aplikasi menggunakan React.js.
-- Mengembangkan halaman login dan pendaftaran pengguna.
-- Membangun antarmuka POS dan keranjang transaksi.
-- Mengembangkan fitur katalog dan pengelolaan produk.
+- Mengembangkan halaman autentikasi Admin dan Kasir.
+- Mengimplementasikan penyimpanan sesi pengguna menggunakan local storage.
+- Membangun antarmuka Point of Sale (POS) dan keranjang transaksi.
+- Mengembangkan katalog serta fitur pengelolaan produk.
+- Mengimplementasikan upload dan penampilan gambar produk.
 - Mengembangkan halaman riwayat dan detail transaksi.
-- Membuat dashboard serta visualisasi data penjualan.
-- Mengintegrasikan frontend dengan REST API backend.
-- Mengintegrasikan antarmuka Tanya AI dengan layanan backend.
-- Mengembangkan tampilan yang mendukung penggunaan desktop dan perangkat mobile.
-- Melakukan pengujian tampilan dan fungsionalitas frontend.
+- Membuat dashboard Admin dan analitik penjualan.
+- Mengintegrasikan frontend dengan REST API backend menggunakan Axios.
+- Mengintegrasikan antarmuka Tanya AI dengan layanan Generative AI.
+- Menampilkan respons AI dalam format Markdown dan visualisasi grafik.
+- Mengembangkan tampilan responsif untuk desktop dan perangkat mobile.
+- Melakukan pengujian dan perbaikan fungsionalitas frontend.
 
 ## 10. Development Goals
 
 Target pengembangan frontend Matchamazu:
-1. Menyediakan antarmuka POS yang mudah digunakan oleh Admin dan Kasir.
-2. Mempermudah proses pencatatan transaksi penjualan.
-3. Mempermudah pengelolaan katalog produk.
-4. Menyediakan akses riwayat dan detail transaksi.
-5. Menampilkan informasi penjualan melalui dashboard.
-6. Menyediakan antarmuka Tanya AI untuk mendukung kebutuhan informasi bisnis.
-7. Mengintegrasikan seluruh fitur frontend dengan backend secara terstruktur.
+
+1. Menyediakan antarmuka aplikasi POS yang mudah digunakan oleh Admin dan Kasir.
+2. Mempermudah proses pencatatan dan pengelolaan transaksi penjualan.
+3. Menyediakan fitur pengelolaan katalog produk secara terstruktur.
+4. Mempermudah pemantauan riwayat dan status transaksi.
+5. Menyajikan ringkasan informasi penjualan melalui dashboard dan analitik.
+6. Mengintegrasikan layanan Generative AI melalui fitur Tanya AI.
+7. Membangun antarmuka yang responsif dan nyaman digunakan pada berbagai perangkat.
+8. Menghubungkan seluruh fitur frontend dengan layanan backend melalui REST API.
 
 ## 11. Project Information
 
@@ -330,9 +388,8 @@ Target pengembangan frontend Matchamazu:
 
 **Project Type:** Capstone Project – Asah 2026
 
-**Development Division:** Full Stack Development – Frontend
+**Development Division:** Frontend Development
 
 **Responsible Developer:** Zhafarina
 
 **Repository:** https://github.com/farhanilham/Matchamazu
-

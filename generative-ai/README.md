@@ -242,30 +242,35 @@ Contoh bentuk respons:
 
 Respons di atas merupakan ilustrasi format. Isi jawaban bergantung pada data database dan hasil pemrosesan model AI.
 
-## 9. Integrasi dengan Backend Matchamazu
+## 9. Integrasi dengan Frontend Matchamazu
 
-Layanan Tanya AI diintegrasikan dengan Backend Express agar dapat diakses melalui aplikasi utama.
+Layanan Tanya AI diintegrasikan langsung dengan aplikasi Frontend Matchamazu menggunakan REST API FastAPI.
 
 Alur integrasi:
 
-1. Pengguna memasukkan pertanyaan melalui fitur Tanya AI pada aplikasi.
-2. Frontend mengirimkan pertanyaan ke Backend Matchamazu.
-3. Backend meneruskan pertanyaan ke layanan FastAPI.
+1. Pengguna membuka menu Tanya AI pada aplikasi Matchamazu.
+2. Pengguna memasukkan pertanyaan melalui antarmuka chat.
+3. Frontend mengirimkan pertanyaan ke layanan FastAPI menggunakan HTTP POST.
 4. FastAPI mengambil ringkasan penjualan dari database MySQL.
-5. Sistem menggabungkan ringkasan data, hasil analisis, dan konteks bisnis.
-6. Permintaan dikirim ke Kilau Jangkau API.
-7. Model Generative AI menghasilkan jawaban.
-8. Jawaban dikembalikan melalui layanan FastAPI dan Backend kepada Frontend.
+5. Sistem menggabungkan data transaksi, hasil analisis, dan konteks bisnis.
+6. Pertanyaan beserta konteks dikirim ke Kilau Jangkau API untuk diproses oleh model Generative AI.
+7. Model menghasilkan jawaban berdasarkan konteks yang diberikan.
+8. FastAPI mengembalikan jawaban dan data grafik kepada Frontend.
+9. Frontend menampilkan jawaban dalam antarmuka chat dan grafik apabila tersedia.
 
-Endpoint Backend:
-
-`POST /api/tanya-ai`
-
-Endpoint layanan FastAPI:
+**Endpoint Frontend ke layanan Generative AI:**
 
 `POST /tanya-ai`
 
-Layanan FastAPI berjalan pada port 8001 sesuai konfigurasi yang digunakan Backend.
+**Alamat layanan Generative AI:**
+
+`https://generous-abundance-production-833e681a.up.railway.app`
+
+Integrasi dilakukan menggunakan Axios melalui konfigurasi `aiApi` pada file `services/api.js`.
+
+Respons layanan dapat berisi:
+- `jawaban`: teks jawaban yang dihasilkan model AI.
+- `grafik`: data grafik yang dapat ditampilkan pada antarmuka pengguna.
 
 ## 10. Contoh Pertanyaan
 

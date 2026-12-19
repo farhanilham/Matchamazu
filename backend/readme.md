@@ -1,122 +1,251 @@
-# Backend System – Matchamazu
+# MATCHAMAZU – BACKEND DEVELOPMENT
 
-## 1. Overview
+## 1. Deskripsi Proyek
 
-Backend Matchamazu merupakan bagian dari pengembangan sistem aplikasi Point of Sale (POS) untuk mendukung digitalisasi dan meningkatkan efisiensi operasional pengelolaan pesanan pada UMKM Matchamazu.
+Backend MATCHAMAZU merupakan bagian dari pengembangan aplikasi Point of Sale (POS) yang bertujuan membantu digitalisasi dan meningkatkan efisiensi operasional pengelolaan pesanan pada UMKM MATCHAMAZU.
 
-Backend dikembangkan menggunakan Node.js dan Express.js sebagai pusat pemrosesan data dan komunikasi antara frontend, database MySQL, serta layanan Generative AI.
+Backend dikembangkan menggunakan Node.js dan Express.js sebagai pusat pemrosesan data yang menghubungkan frontend React, database MySQL, serta layanan Generative AI dan Machine Learning.
 
-Sistem ini mendukung pengelolaan pesanan, autentikasi pengguna Admin dan Kasir, pengelolaan katalog produk, detail transaksi, upload gambar produk, serta integrasi layanan Tanya AI.
+Sistem backend menangani autentikasi pengguna, pengelolaan produk, transaksi penjualan, pengelolaan stok, upload gambar produk, serta integrasi layanan AI untuk mendukung kebutuhan operasional bisnis.
 
-## 2. Technology Stack
+## 2. Tujuan Pengembangan
+
+Pengembangan backend bertujuan untuk:
+
+1. Menyediakan REST API sebagai penghubung frontend dengan database.
+2. Mendukung pengelolaan produk dan katalog penjualan.
+3. Mengelola transaksi dan detail pesanan secara terintegrasi.
+4. Menerapkan autentikasi serta pembatasan hak akses Admin dan Kasir.
+5. Menyimpan data transaksi dan produk secara persisten menggunakan MySQL.
+6. Mengintegrasikan layanan Generative AI dan Machine Learning dengan aplikasi.
+7. Mendukung pengelolaan gambar produk melalui Cloudinary.
+
+## 3. Penanggung Jawab
+
+- Nama: Farhan
+- Divisi: Backend Development
+- Fokus Pekerjaan: Backend Development, REST API, Database Management, Authentication, dan Integration.
+
+## 4. Technology Stack
 
 | Teknologi | Fungsi |
 |---|---|
-| Node.js | Runtime environment untuk menjalankan backend |
-| Express.js | Framework untuk membangun server dan REST API |
+| Node.js | Runtime environment backend |
+| Express.js | Framework pengembangan REST API |
 | JavaScript | Bahasa pemrograman backend |
-| MySQL | Relational Database Management System (RDBMS) |
-| MySQL Workbench | Aplikasi untuk mengelola database dan menjalankan query SQL |
+| MySQL | Database relasional |
 | mysql2 | Driver koneksi Node.js dengan MySQL |
-| JSON Web Token (JWT) | Autentikasi dan verifikasi token pengguna |
+| MySQL Workbench | Pengelolaan database dan query SQL |
+| JSON Web Token (JWT) | Autentikasi dan verifikasi token |
 | bcryptjs | Hashing password pengguna |
-| Multer | Pengelolaan upload gambar produk |
-| dotenv | Pengelolaan konfigurasi environment |
+| Multer | Middleware penerimaan upload gambar |
+| Cloudinary | Penyimpanan gambar produk berbasis cloud |
+| dotenv | Pengelolaan environment variables |
 | CORS | Pengaturan komunikasi lintas origin |
-| FastAPI | Framework layanan Tanya AI |
-| Git & GitHub | Version control dan kolaborasi pengembangan |
+| FastAPI | Framework layanan Generative AI |
+| Fetch API | Komunikasi backend dengan layanan AI dan ML |
+| Git & GitHub | Version control dan kolaborasi |
 
-## 3. Core Backend Features
+## 5. Fitur Backend
 
-### 3.1 Order Management System
+### 5.1. Authentication & User Management
 
-Pengembangan layanan pengelolaan pesanan sebagai fungsi utama aplikasi POS.
+Sistem autentikasi digunakan untuk mengelola akses pengguna Admin dan Kasir.
 
-Fitur yang dikembangkan:
-- Menambahkan data pesanan.
-- Mengambil dan menampilkan daftar pesanan.
-- Mengambil detail transaksi berdasarkan ID.
-- Memperbarui informasi pesanan.
-- Menghapus atau membatalkan pesanan sesuai mekanisme aplikasi.
-- Memperbarui status pesanan.
-- Mengelola detail item dalam transaksi.
-- Memperbarui stok produk berdasarkan transaksi.
+Fitur yang telah dikembangkan:
 
-### 3.2 Product Catalog Management
+- Login Admin dan Kasir menggunakan email dan password.
+- Validasi email dan password.
+- Normalisasi email menjadi huruf kecil.
+- Hashing password menggunakan bcryptjs dengan salt rounds 12.
+- Pembuatan token menggunakan JSON Web Token (JWT).
+- Masa berlaku token selama satu hari.
+- Verifikasi token melalui middleware autentikasi.
+- Registrasi akun Kasir secara mandiri.
+- Registrasi akun Kasir oleh Admin.
+- Pengambilan profil pengguna yang sedang login.
+- Pembatasan akses berdasarkan role pengguna.
 
-Pengembangan layanan pengelolaan katalog produk untuk mendukung kebutuhan operasional Matchamazu.
+Pembagian hak akses:
 
-Fitur yang dikembangkan:
-- Menampilkan daftar produk.
+| Fitur | Admin | Kasir |
+|---|---|---|
+| Login | Ya | Ya |
+| Registrasi Kasir oleh Admin | Ya | Tidak |
+| Registrasi mandiri | Tidak | Publik |
+| Melihat profil sendiri | Ya | Ya |
+| Mengelola produk | Ya | Tidak |
+| Melihat seluruh pesanan | Ya | Tidak |
+| Melihat pesanan sendiri | Ya | Ya |
+| Mengedit pesanan | Ya | Pesanan sendiri |
+| Mengubah status pesanan | Ya | Pesanan sendiri |
+| Menghapus pesanan | Ya | Tidak |
+
+### 5.2. Product Catalog Management
+
+Backend menyediakan layanan pengelolaan katalog produk untuk mendukung operasional penjualan MATCHAMAZU.
+
+Fitur yang telah dikembangkan:
+
+- Menampilkan daftar produk aktif.
 - Menambahkan produk baru.
 - Memperbarui informasi produk.
-- Menghapus produk.
-- Mengarsipkan produk.
+- Mengelola nama dan deskripsi produk.
 - Mengelola harga dan stok produk.
-- Mengunggah gambar produk menggunakan Multer.
-- Menyediakan gambar produk melalui folder uploads.
+- Mengunggah gambar produk.
+- Mengarsipkan produk agar tidak tampil dalam katalog.
+- Menghapus produk yang belum memiliki riwayat transaksi.
 
-### 3.3 Authentication & User Management
+Validasi produk mencakup nama produk, harga harus lebih besar dari nol, dan stok harus berupa bilangan bulat nonnegatif.
 
-Pengembangan sistem autentikasi untuk membedakan hak akses Admin dan Kasir.
+Produk yang telah memiliki riwayat transaksi tidak dapat dihapus untuk menjaga keterkaitan data transaksi.
 
-Fitur yang dikembangkan:
-- Login Admin dan Kasir menggunakan email dan password.
-- Validasi kredensial pengguna.
-- Hashing password menggunakan bcryptjs.
-- Pembuatan dan verifikasi token menggunakan JSON Web Token (JWT).
-- Middleware autentikasi untuk melindungi endpoint.
-- Pembatasan akses berdasarkan role pengguna.
-- Pendaftaran akun Kasir.
-- Pengelolaan akun administrator.
+### 5.3. Order & Transaction Management
 
-Komponen terkait:
-- `auth.js` untuk endpoint autentikasi dan pengelolaan pengguna.
-- `create-admin.js` untuk proses pembuatan akun administrator.
+Sistem pengelolaan pesanan merupakan salah satu fitur utama backend MATCHAMAZU.
 
-### 3.4 Database Management
+Fitur yang telah dikembangkan:
 
-Database MySQL digunakan sebagai tempat penyimpanan data utama aplikasi Matchamazu.
+- Membuat transaksi baru.
+- Mengambil daftar transaksi.
+- Melihat detail transaksi berdasarkan ID.
+- Mengedit pesanan.
+- Memperbarui status pesanan.
+- Menghapus pesanan dengan ketentuan tertentu.
+- Menyimpan detail produk dalam transaksi.
+- Menghitung total harga pesanan berdasarkan produk dan tambahan.
+- Mengelola stok produk berdasarkan transaksi.
 
-Koneksi database dikelola melalui `db.js` menggunakan driver mysql2, sedangkan MySQL Workbench digunakan untuk membantu pengelolaan database dan eksekusi query SQL.
+Beberapa mekanisme yang diterapkan:
 
-Pengelolaan database mendukung:
-- Penyimpanan data pengguna.
-- Penyimpanan data produk.
-- Penyimpanan data pesanan.
-- Penyimpanan detail transaksi.
-- Pengelolaan stok produk.
-- Pengambilan dan pembaruan data melalui backend.
+**Pembuatan transaksi**
+- Data pengguna diambil dari token autentikasi.
+- Memvalidasi produk, jumlah pembelian, tingkat matcha, metode pembayaran, dan tambahan produk.
+- Memeriksa ketersediaan stok.
+- Menghitung total harga transaksi.
+- Menyimpan pesanan dan detail pesanan ke database.
 
-### 3.5 Image Upload Management
+**Pengelolaan stok**
+- Stok produk berkurang ketika transaksi berhasil dibuat.
+- Stok dikembalikan ketika pesanan dibatalkan.
+- Stok lama dikembalikan terlebih dahulu ketika pesanan diedit, kemudian disesuaikan dengan detail pesanan terbaru.
 
-Backend menyediakan mekanisme upload gambar produk menggunakan Multer.
+**Pengelolaan status**
+- Status pesanan dapat diubah menjadi `completed` atau `cancelled`.
+- Pesanan yang sudah selesai atau dibatalkan tidak dapat diubah kembali.
+- Pesanan yang sudah selesai tidak dapat dihapus.
 
-Fitur yang dikembangkan:
-- Menerima file gambar dari frontend.
-- Memvalidasi format gambar JPG, PNG, dan WEBP.
-- Membatasi ukuran file gambar hingga 5 MB.
-- Menyimpan file gambar pada folder `uploads/`.
-- Menyediakan akses gambar melalui endpoint statis `/uploads`.
+Proses transaksi menggunakan mekanisme database transaction, termasuk `beginTransaction()`, `commit()`, dan `rollback()` untuk menjaga konsistensi data.
 
-### 3.6 Generative AI Integration – Tanya AI
+### 5.4. Image Upload Management
 
-Backend Node.js juga menyediakan endpoint integrasi untuk fitur Tanya AI Matchamazu.
+Backend mengintegrasikan Multer dan Cloudinary untuk menangani upload gambar produk.
 
-Endpoint backend `/api/tanya-ai` meneruskan pertanyaan pengguna ke layanan Generative AI yang dikembangkan menggunakan FastAPI.
+Proses yang telah dikembangkan:
 
-Pengembangan integrasi mencakup:
-- Menerima pertanyaan dari frontend.
-- Mengirimkan pertanyaan dan konteks data penjualan ke layanan AI.
-- Menghubungkan backend Node.js dengan layanan FastAPI.
-- Memproses respons dari layanan AI.
-- Mengirimkan hasil jawaban kembali ke frontend.
+1. Menerima file gambar dari frontend menggunakan Multer.
+2. Menggunakan memory storage untuk menampung file sementara dalam memori.
+3. Memvalidasi format gambar JPG, PNG, dan WEBP.
+4. Membatasi ukuran gambar maksimal 5 MB.
+5. Mengirim gambar ke Cloudinary.
+6. Menyimpan URL gambar hasil upload ke database MySQL.
+7. Menggunakan kembali URL gambar lama ketika produk diedit tanpa mengunggah gambar baru.
 
-Layanan Tanya AI menggunakan API model bahasa eksternal untuk membantu memberikan informasi dan analisis berdasarkan konteks bisnis Matchamazu.
+Folder penyimpanan Cloudinary:
 
-## 4. Backend Architecture
+`matchamazu/products`
 
-Arsitektur komunikasi sistem Matchamazu:
+Cloudinary digunakan agar gambar produk dapat diakses melalui URL dan tidak bergantung pada penyimpanan file lokal backend.
+
+### 5.5. Generative AI Integration – Tanya AI
+
+Backend mengintegrasikan layanan Tanya AI yang dikembangkan menggunakan FastAPI.
+
+Alur integrasi:
+
+1. Frontend mengirim pertanyaan pengguna ke backend.
+2. Backend memverifikasi token autentikasi.
+3. Backend memvalidasi bahwa pertanyaan tidak kosong.
+4. Backend meneruskan pertanyaan ke layanan FastAPI.
+5. FastAPI memproses pertanyaan menggunakan layanan model AI eksternal.
+6. Backend menerima jawaban dan data grafik dari layanan AI.
+7. Hasil dikirim kembali ke frontend.
+
+Respons layanan mencakup:
+- Jawaban AI.
+- Data grafik apabila tersedia.
+
+Backend juga menangani kegagalan komunikasi dengan layanan AI dan memberikan respons error kepada frontend.
+
+### 5.6. Machine Learning Integration
+
+Backend mengintegrasikan layanan Machine Learning untuk memperoleh prediksi total transaksi.
+
+Integrasi dilakukan ketika transaksi baru berhasil disimpan.
+
+Data yang dikirimkan ke layanan Machine Learning meliputi:
+- Nama produk.
+- Tingkat matcha.
+- Jumlah produk.
+- Tambahan produk.
+- Waktu pesanan.
+- Metode pembayaran.
+
+Backend mengirimkan data melalui endpoint `/predict` menggunakan Fetch API.
+
+Hasil prediksi yang diterima berupa `prediksi_total_transaksi` dan dikembalikan dalam respons pembuatan transaksi.
+
+Apabila layanan Machine Learning tidak dapat diakses atau mengalami kegagalan, transaksi tetap berhasil diproses dan backend memberikan informasi bahwa prediksi belum tersedia.
+
+## 6. Database Management
+
+MATCHAMAZU menggunakan MySQL sebagai database utama aplikasi.
+
+Koneksi database dikelola menggunakan driver `mysql2` melalui file `db.js`.
+
+Database mendukung penyimpanan dan pengelolaan:
+
+| Data | Keterangan |
+|---|---|
+| Users | Informasi akun Admin dan Kasir |
+| Products | Informasi produk, harga, stok, dan URL gambar |
+| Orders | Data transaksi dan status pesanan |
+| Order Details | Detail produk dalam setiap transaksi |
+
+Pengambilan dan perubahan data dilakukan melalui query SQL menggunakan backend.
+
+### 6.1 Konfigurasi Database dan Environment
+
+1. Jalankan MySQL Server.
+2. Siapkan database `matchamazu_db`.
+3. Buat file `backend/.env` berdasarkan `backend/.env.example`.
+4. Isi konfigurasi menggunakan kredensial lokal masing-masing.
+
+Contoh variabel konfigurasi:
+
+```env
+PORT=3000
+
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=your_mysql_password
+DB_NAME=matchamazu_db
+DB_PORT=3306
+
+JWT_SECRET=replace_with_your_own_secret
+
+# Cloudinary
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+ML_API_URL=http://127.0.0.1:8002
+
+KILAU_JANGKAU_TOKEN=your_kilau_jangkau_token
+
+## 7. Backend Architecture
+
+Arsitektur komunikasi backend MATCHAMAZU:
 
 ```text
                   USER
@@ -125,45 +254,194 @@ Arsitektur komunikasi sistem Matchamazu:
               REACT FRONTEND
                     |
                     v
-             NODE.JS BACKEND
-              EXPRESS.JS
+              NODE.JS BACKEND
+                EXPRESS.JS
                     |
-        +-----------+-----------+
-        |           |           |
-        v           v           v
-    AUTH API     ORDER API   PRODUCT API
-        |           |           |
-        +-----------+-----------+
+       +------------+-------------+
+       |            |             |
+       v            v             v
+    AUTH API     PRODUCT API    ORDER API
+       |            |             |
+       +------------+-------------+
                     |
                     v
-               MYSQL DATABASE
-                    |
+              MYSQL DATABASE
                     |
           +---------+---------+
           |                   |
           v                   v
-      TRANSACTION         TANYA AI API
-                              |
-                              v
-                         FASTAPI SERVICE
-                              |
-                              v
-                       EXTERNAL AI API
-                              |
-                              v
-                         AI RESPONSE
-                              |
-                              v
-                        REACT FRONTEND
+     CLOUDINARY          AI & ML SERVICES
+     IMAGE STORAGE            |
+                         +----+----+
+                         |         |
+                         v         v
+                      FASTAPI   ML API
+                         |         |
+                         v         v
+                    EXTERNAL AI  PREDICTION
+                         |
+                         v
+                    AI RESPONSE
 ```
 
-Backend berperan sebagai penghubung antara frontend, database MySQL, dan layanan Generative AI. Setiap permintaan diproses melalui endpoint yang sesuai dengan kebutuhan aplikasi.
+Backend berperan sebagai penghubung antara frontend, database, penyimpanan gambar, dan layanan AI.
 
-## 5. Project Structure
+## 8. REST API Documentation
+
+Seluruh endpoint backend menggunakan prefix `/api`.
+
+### 8.1. Authentication API
+
+| Method | Endpoint | Fungsi | Akses |
+|---|---|---|---|
+| POST | `/api/auth/login` | Login Admin dan Kasir | Publik |
+| POST | `/api/auth/register-cashier` | Registrasi mandiri Kasir | Publik |
+| POST | `/api/auth/register` | Registrasi Kasir oleh Admin | Admin |
+| GET | `/api/auth/me` | Mengambil profil pengguna | Login |
+
+### 8.2. Product API
+
+| Method | Endpoint | Fungsi | Akses |
+|---|---|---|---|
+| GET | `/api/products` | Mengambil daftar produk aktif | Publik |
+| POST | `/api/products` | Menambahkan produk | Admin |
+| PUT | `/api/products/:id` | Memperbarui produk | Admin |
+| PATCH | `/api/products/:id/archive` | Mengarsipkan produk | Admin |
+| DELETE | `/api/products/:id` | Menghapus produk | Admin |
+
+Endpoint penambahan dan pengubahan produk mendukung upload gambar.
+
+### 8.3. Order API
+
+| Method | Endpoint | Fungsi | Akses |
+|---|---|---|---|
+| GET | `/api/orders` | Mengambil daftar pesanan | Login |
+| POST | `/api/orders` | Membuat transaksi baru | Login |
+| GET | `/api/orders/:id` | Mengambil detail pesanan | Login |
+| PUT | `/api/orders/:id` | Memperbarui pesanan | Admin / pemilik pesanan |
+| PATCH | `/api/orders/:id/status` | Memperbarui status pesanan | Admin / pemilik pesanan |
+| DELETE | `/api/orders/:id` | Menghapus pesanan | Admin |
+
+### 8.4. Generative AI API
+
+| Method | Endpoint | Fungsi | Akses |
+|---|---|---|---|
+| POST | `/api/tanya-ai` | Mengirim pertanyaan ke layanan Tanya AI | Login |
+
+### 8.5. Health Check API
+
+| Method | Endpoint | Fungsi |
+|---|---|---|
+| GET | `/` | Memeriksa apakah backend berhasil dijalankan |
+
+## 9. Environment Configuration & Security
+
+Backend menggunakan environment variables untuk mengelola konfigurasi aplikasi dan informasi sensitif.
+
+Variabel lingkungan yang digunakan:
+
+| Variabel | Fungsi |
+|---|---|
+| `PORT` | Port server backend |
+| `DB_HOST` | Host database MySQL |
+| `DB_USER` | Username database |
+| `DB_PASSWORD` | Password database |
+| `DB_NAME` | Nama database |
+| `DB_PORT` | Port database |
+| `JWT_SECRET` | Secret key JWT |
+| `CLOUDINARY_CLOUD_NAME` | Identitas Cloudinary |
+| `CLOUDINARY_API_KEY` | API key Cloudinary |
+| `CLOUDINARY_API_SECRET` | API secret Cloudinary |
+| `ML_API_URL` | Alamat layanan Machine Learning |
+
+Aspek keamanan yang diterapkan:
+
+- Password disimpan dalam bentuk hash menggunakan bcryptjs.
+- Autentikasi menggunakan JWT.
+- Endpoint tertentu dilindungi middleware autentikasi.
+- Pembatasan akses dilakukan berdasarkan role pengguna.
+- Query database menggunakan parameter untuk mengurangi risiko SQL injection.
+- Validasi input diterapkan pada data transaksi dan produk.
+- File gambar dibatasi berdasarkan tipe MIME dan ukuran.
+- Informasi sensitif dikelola melalui environment variables.
+
+## 10. Installation & Setup
+
+### 10.1. Prerequisites
+
+Pastikan perangkat telah memiliki:
+- Node.js.
+- npm.
+- MySQL Server.
+- MySQL Workbench.
+- Git.
+
+### 10.2. Clone Repository
+
+```bash
+git clone https://github.com/farhanilham/Matchamazu.git
+```
+
+Masuk ke direktori backend:
+
+```bash
+cd Matchamazu/backend
+```
+
+### 10.3. Install Dependencies
+
+```bash
+npm install
+```
+
+### 10.4. Environment Configuration
+
+Buat file `.env` di dalam folder `backend`.
+
+Contoh konfigurasi:
+
+```env
+PORT=3000
+
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=your_password
+DB_NAME=matchamazu_db
+DB_PORT=3306
+
+JWT_SECRET=your_secret_key
+
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+
+ML_API_URL=your_ml_api_url
+```
+
+Ganti seluruh nilai contoh dengan konfigurasi yang sesuai.
+
+Pastikan database MySQL dan tabel yang dibutuhkan telah tersedia.
+
+Layanan FastAPI Tanya AI juga perlu dijalankan dan dapat diakses oleh backend sesuai alamat layanan yang dikonfigurasi dalam implementasi aplikasi.
+
+### 10.5. Run Development Server
+
+```bash
+npm run dev
+```
+
+### 10.6. Run Production Server
+
+```bash
+npm start
+```
+
+Backend secara default menggunakan port 3000 apabila tidak ada konfigurasi port lain.
+
+## 11. Struktur Folder
 
 ```text
 backend/
-│
 ├── .gitignore
 ├── app.js
 ├── auth.js
@@ -177,181 +455,27 @@ backend/
 └── README.md
 ```
 
-### File Description
+### Deskripsi File
 
-| File / Folder | Deskripsi |
+| File / Folder | Fungsi |
 |---|---|
-| `app.js` | Konfigurasi aplikasi Express, middleware, dan endpoint API |
-| `server.js` | Entry point untuk koneksi database dan menjalankan server |
+| `app.js` | Konfigurasi Express, middleware, dan endpoint API |
+| `server.js` | Entry point untuk menjalankan server |
 | `db.js` | Pengaturan koneksi database MySQL |
 | `auth.js` | Endpoint autentikasi dan pengelolaan pengguna |
 | `create-admin.js` | Script pembuatan akun administrator |
 | `test-api.http` | File pengujian endpoint API |
-| `uploads/` | Penyimpanan gambar produk yang diunggah |
-| `package.json` | Informasi project, scripts, dan dependensi |
+| `uploads/` | Folder pendukung upload lokal jika digunakan; penyimpanan gambar produk menggunakan Cloudinary |
+| `package.json` | Informasi proyek dan dependensi |
 | `package-lock.json` | Penguncian versi dependensi |
-| `.gitignore` | Mengatur file yang tidak disertakan dalam version control |
+| `.gitignore` | Pengaturan file yang tidak disertakan dalam version control |
 
-## 6. API Development & Testing
+## 12. Informasi Proyek
 
-REST API dikembangkan menggunakan Express.js untuk mendukung komunikasi data antara frontend dan backend.
-
-Beberapa endpoint utama yang tersedia:
-
-### Authentication API
-
-| Method | Endpoint | Fungsi |
-|---|---|---|
-| POST | `/api/auth/login` | Login Admin dan Kasir |
-| POST | `/api/auth/register` | Pendaftaran akun Kasir oleh Admin |
-| POST | `/api/auth/register-cashier` | Pendaftaran akun Kasir |
-
-### Product API
-
-| Method | Endpoint | Fungsi |
-|---|---|---|
-| GET | `/api/products` | Mengambil daftar produk |
-| POST | `/api/products` | Menambahkan produk |
-| PUT | `/api/products/:id` | Memperbarui informasi produk |
-| PATCH | `/api/products/:id/archive` | Mengarsipkan produk |
-| DELETE | `/api/products/:id` | Menghapus produk |
-
-### Order API
-
-| Method | Endpoint | Fungsi |
-|---|---|---|
-| GET | `/api/orders` | Mengambil daftar pesanan |
-| POST | `/api/orders` | Membuat transaksi baru |
-| GET | `/api/orders/:id` | Mengambil detail pesanan |
-| PUT | `/api/orders/:id` | Memperbarui pesanan |
-| PATCH | `/api/orders/:id/status` | Memperbarui status pesanan |
-
-### Generative AI API
-
-| Method | Endpoint | Fungsi |
-|---|---|---|
-| POST | `/api/tanya-ai` | Mengirim pertanyaan ke layanan Tanya AI |
-
-Pengujian API didukung oleh file `test-api.http` untuk membantu memeriksa request, response, dan fungsionalitas endpoint.
-
-## 7. Environment Configuration & Security
-
-Konfigurasi aplikasi menggunakan environment variables agar informasi sensitif tidak ditulis langsung dalam source code.
-
-Variabel lingkungan yang dibutuhkan meliputi:
-- `PORT`
-- `DB_HOST`
-- `DB_USER`
-- `DB_PASSWORD`
-- `DB_NAME`
-- `DB_PORT`
-- `JWT_SECRET`
-
-Aspek keamanan yang diterapkan:
-- Menggunakan environment variables untuk menyimpan kredensial.
-- Menggunakan bcryptjs untuk hashing password.
-- Menggunakan JWT untuk autentikasi pengguna.
-- Menggunakan middleware untuk membatasi akses endpoint.
-- Memastikan file `.env` tidak diunggah ke repository.
-- Membatasi akses fitur berdasarkan role pengguna.
-
-## 8. Installation & Setup
-
-### Prerequisites
-
-Pastikan perangkat telah memiliki:
-- Node.js dan npm.
-- MySQL Server.
-- MySQL Workbench.
-- Git.
-
-### Clone Repository
-
-```bash
-git clone https://github.com/farhanilham/Matchamazu.git
-```
-
-Masuk ke folder backend:
-
-```bash
-cd Matchamazu/backend
-```
-
-### Install Dependencies
-
-```bash
-npm install
-```
-
-### Environment Configuration
-
-Buat file `.env` di dalam folder backend dan sesuaikan konfigurasi database:
-
-```env
-PORT=3000
-
-DB_HOST=localhost
-DB_USER=root
-DB_PASSWORD=your_password
-DB_NAME=matchamazu
-DB_PORT=3306
-
-JWT_SECRET=your_secret_key
-```
-
-Ganti nilai konfigurasi sesuai pengaturan lokal masing-masing.
-
-Pastikan database dan tabel yang diperlukan sudah tersedia sebelum menjalankan backend.
-
-### Run Development Server
-
-```bash
-npm run dev
-```
-
-### Run Production Server
-
-```bash
-npm start
-```
-
-Jika koneksi database berhasil, server akan berjalan pada port yang telah dikonfigurasi.
-
-## 9. Development Responsibilities
-
-**Farhan – Backend & Integration Developer**
-
-Tanggung jawab pengembangan:
-- Merancang dan mengembangkan backend menggunakan Node.js dan Express.js.
-- Mengembangkan REST API untuk kebutuhan aplikasi POS.
-- Mengembangkan layanan pengelolaan pesanan dan transaksi.
-- Mengelola integrasi database MySQL.
-- Mengembangkan autentikasi Admin dan Kasir.
-- Mengembangkan pengelolaan katalog produk dan upload gambar.
-- Mengintegrasikan backend dengan layanan Generative AI.
-- Melakukan pengujian dan debugging API.
-- Mengintegrasikan backend dengan frontend.
-- Memastikan komunikasi antar komponen sistem berjalan sesuai kebutuhan.
-
-## 10. Development Goals
-
-Target pengembangan backend Matchamazu:
-1. Membangun layanan backend yang terstruktur dan dapat dikembangkan.
-2. Mendukung pengelolaan pesanan secara terintegrasi.
-3. Mempermudah pengelolaan katalog produk dan transaksi.
-4. Menyediakan komunikasi data melalui REST API.
-5. Mendukung autentikasi dan pengelolaan administrator.
-6. Mengintegrasikan layanan Generative AI untuk mendukung kebutuhan informasi bisnis.
-7. Meningkatkan efisiensi operasional pengelolaan pesanan UMKM Matchamazu.
-
-## 11. Project Information
-
-**Project Title:** Peningkatan Efisiensi Operasional Pengelolaan Pesanan pada UMKM Matchamazu
-
-**Project Type:** Capstone Project – Asah 2026
-
-**Development Division:** Backend & Integration
-
-**Responsible Developer:** Farhan
-
-**Repository:** https://github.com/farhanilham/Matchamazu
+- Nama Proyek: MATCHAMAZU
+- Program: Capstone Project – Asah 2026
+- Divisi: Backend Development
+- Penanggung Jawab: Farhan
+- Teknologi Utama: Node.js, Express.js, dan MySQL
+- Integrasi: Cloudinary, Generative AI, dan Machine Learning
+- Repository: https://github.com/farhanilham/Matchamazu

@@ -82,25 +82,52 @@ Karena itu, hasil evaluasi belum dengan sendirinya membuktikan performa yang sam
 
 ### 3.6 Penyimpanan dan Integrasi Model
 
-Model disimpan menggunakan Joblib dalam file `hasil/model_terbaik_matchamazu.joblib`.
+Model terpilih disimpan menggunakan Joblib dalam file `hasil/model_terbaik_matchamazu.joblib`. File tersebut berisi model yang telah dilatih dan daftar fitur yang digunakan selama proses training.
 
-Layanan FastAPI memuat model tersebut dan menerima detail pesanan untuk menghasilkan estimasi total transaksi.
+Layanan FastAPI pada `api/main.py` memuat model dan daftar fitur dari file tersebut ketika aplikasi dijalankan.
 
-Backend mengirimkan detail item, tingkat, waktu pesanan, dan metode pembayaran ke endpoint prediksi. Hasil prediksi dikembalikan sebagai estimasi dalam mata uang IDR.
+Pada proses checkout, Backend Matchamazu mengirimkan detail pesanan ke endpoint prediksi menggunakan alamat yang dikonfigurasi melalui variabel `ML_API_URL`.
+
+Data yang dikirim meliputi:
+
+- Nama produk.
+- Tingkat atau grade pesanan.
+- Jumlah produk.
+- Tambahan pesanan.
+- Waktu pesanan.
+- Metode pembayaran.
+
+FastAPI membentuk fitur berdasarkan data tersebut, kemudian menjalankan model untuk menghasilkan estimasi total transaksi.
+
+Hasil prediksi dikembalikan ke Backend dalam bentuk nilai estimasi dengan mata uang IDR.
+
+Apabila layanan Machine Learning tidak dapat diakses atau proses prediksi mengalami kegagalan, transaksi tetap berhasil disimpan. Backend akan memberikan informasi bahwa prediksi belum tersedia.
 
 ## 4. API Prediksi
 
-Layanan prediksi berada di `api/main.py`.
+Layanan prediksi dikembangkan menggunakan FastAPI dan tersedia pada file `api/main.py`. API memuat model Machine Learning yang telah disimpan menggunakan Joblib untuk menghasilkan estimasi total transaksi berdasarkan detail pesanan.
 
-Endpoint yang tersedia:
+### 4.1 Endpoint API
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
 | GET | `/` | Memeriksa layanan dan nama model yang dimuat. |
-| GET | `/health` | Memeriksa status model dan jumlah fitur. |
-| POST | `/predict` | Menghasilkan estimasi total transaksi dari detail pesanan. |
+| GET | `/health` | Memeriksa status model dan jumlah fitur yang digunakan. |
+| POST | `/predict` | Menghasilkan estimasi total transaksi berdasarkan detail pesanan. |
 
-Contoh request `POST /predict`:
+### 4.2 Input Prediksi
+
+Endpoint `/predict` menerima informasi berikut:
+
+- `items`: daftar detail produk dalam pesanan.
+- `nama_produk`: nama produk.
+- `tingkat`: tingkat atau grade produk.
+- `jumlah`: kuantitas produk, harus lebih dari 0.
+- `tambahan`: tambahan pesanan, dengan nilai default `Tidak Ada`.
+- `waktu_pesanan`: tanggal dan waktu pesanan.
+- `metode_pembayaran`: metode pembayaran Cash atau Qris.
+
+Contoh request:
 
 ```json
 {
@@ -117,6 +144,27 @@ Contoh request `POST /predict`:
 }
 ```
 
+### 4.3 Proses Pembentukan Fitur
+
+Data input diolah menjadi fitur yang sesuai dengan daftar fitur model, meliputi:
+
+1. Jumlah baris pesanan.
+2. Total kuantitas pesanan.
+3. Jumlah produk unik.
+4. Jumlah tingkat unik.
+5. Jumlah baris dengan tambahan.
+6. Frekuensi kategori produk.
+7. Frekuensi kategori tingkat.
+8. Frekuensi kategori tambahan.
+9. Jam transaksi.
+10. Hari dalam minggu.
+11. Bulan transaksi.
+12. Metode pembayaran.
+
+Fitur kategori dibentuk menggunakan nama fitur yang telah tersedia dalam model. Apabila kategori atau metode pembayaran tidak dikenali, API memberikan respons HTTP 422.
+
+### 4.4 Output Prediksi
+
 Contoh bentuk response:
 
 ```json
@@ -127,7 +175,9 @@ Contoh bentuk response:
 }
 ```
 
-Nilai pada contoh response hanya ilustrasi format, bukan hasil prediksi aktual untuk request tersebut. Kategori produk, tingkat, tambahan, dan metode pembayaran harus sesuai dengan kategori yang dikenal model.
+Nilai pada contoh response hanya ilustrasi format, bukan hasil prediksi aktual.
+
+Hasil prediksi dibulatkan ke bilangan bulat dan dikembalikan dalam mata uang Rupiah (IDR).
 
 ## 5. Menjalankan Layanan Prediksi
 
@@ -193,9 +243,40 @@ machine-learning/
 - Sumber dan ketersediaan setiap fitur pada saat pesanan baru dibuat perlu divalidasi agar tidak terjadi perbedaan antara fitur training dan fitur prediksi.
 - Model perlu diuji secara berkala menggunakan data baru sebelum dijadikan dasar keputusan operasional.
 
-## 9. Penanggung Jawab
+## 9. Integrasi dengan Backend Matchamazu
 
-- **Nama:** Suci
-- **Divisi:** Machine Learning
-- **Proyek:** Matchamazu
-- **Fokus:** Persiapan data, feature engineering, pengembangan dan evaluasi model, serta integrasi layanan prediksi.
+Layanan Machine Learning diintegrasikan dengan Backend Matchamazu menggunakan REST API. Integrasi dilakukan pada proses pembuatan transaksi agar sistem dapat menghasilkan estimasi total transaksi berdasarkan detail pesanan.
+
+### 9.1 Alur Integrasi
+
+1. Pengguna melakukan checkout melalui aplikasi Frontend Matchamazu.
+2. Frontend mengirimkan data pesanan ke Backend melalui endpoint `POST /api/orders`.
+3. Backend memvalidasi detail pesanan dan menghitung total transaksi aktual.
+4. Backend menyimpan transaksi dan detail pesanan ke database MySQL.
+5. Setelah transaksi berhasil disimpan, Backend mengirimkan data pesanan ke layanan Machine Learning.
+6. Layanan FastAPI menerima data melalui endpoint `POST /predict`.
+7. Model Machine Learning membentuk fitur dan menghasilkan estimasi total transaksi.
+8. Hasil prediksi dikembalikan ke Backend.
+9. Backend menyertakan hasil prediksi dalam respons transaksi kepada Frontend.
+
+### 9.2 Konfigurasi Integrasi
+
+Backend menggunakan variabel lingkungan `ML_API_URL` untuk menentukan alamat layanan Machine Learning.
+
+Contoh konfigurasi lokal:
+
+```env
+ML_API_URL=http://127.0.0.1:8002
+```
+
+Endpoint prediksi:
+
+`POST /predict`
+
+### 9.3 Penanganan Kegagalan Prediksi
+
+Proses prediksi dilakukan setelah transaksi berhasil disimpan. Apabila layanan Machine Learning mengalami gangguan atau tidak memberikan respons yang berhasil, Backend tetap mengembalikan status keberhasilan transaksi.
+
+Dalam kondisi tersebut, nilai prediksi tidak tersedia dan Backend memberikan pesan `Prediksi belum tersedia`.
+
+Dengan mekanisme ini, kegagalan layanan Machine Learning tidak menghambat proses penyimpanan transaksi Matchamazu.
