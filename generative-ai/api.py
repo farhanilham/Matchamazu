@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from main import tanya_ai
@@ -10,6 +11,18 @@ app = FastAPI(
     title="Tanya AI Matchamazu",
     description="API untuk fitur Generative AI Matchamazu",
     version="1.0.0"
+)
+
+# Konfigurasi CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://matchamazu.vercel.app",
+        "http://localhost:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
