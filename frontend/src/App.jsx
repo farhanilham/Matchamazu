@@ -20,8 +20,10 @@ function formatRupiah(number) {
 
 function getImageUrl(image) {
   if (!image) return "";
+
   if (/^https?:\/\//i.test(image)) return image;
-  return `http://localhost:3000${image.startsWith("/") ? "" : "/"}${image}`;
+
+  return `https://matchamazu-production.up.railway.app${image.startsWith("/") ? "" : "/"}${image}`;
 }
 
 function getProductCategory(name = "") {
